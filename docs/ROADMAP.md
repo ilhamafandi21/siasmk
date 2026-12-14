@@ -14,7 +14,8 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Platform/school roles, append-only platform audit events.
 - [x] Single-use invitations for student, guardian and staff accounts.
 - [~] Public school registration requests, platform review UI/API, approved tenant provisioning CLI and first School Administrator bootstrap CLI. Contact verification, self-service provisioning and automated account invitation delivery remain outstanding.
-- [ ] MFA, password recovery, full permission catalogue, organizational scopes, support grants/break-glass workflow.
+- [x] TOTP MFA setup/confirmation/disable, one-time recovery codes, rate-limited password recovery and session revocation on reset.
+- [~] Permission catalogue and role defaults for high-risk finance, Dapodik, privacy, payroll, grading, curriculum and procurement actions; school-specific overrides, full endpoint coverage, organizational scopes and support grants/break-glass workflow remain outstanding.
 - [ ] Queue tenant-context lifecycle hooks, tamper-evident external audit sink and cross-tenant penetration tests.
 
 ## R2 — School setup and academic core (partial)
@@ -61,7 +62,7 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Consent records, data-subject request tracking and security incident register.
 - [x] Append-only platform audit events and encrypted tenant integration credentials.
 - [ ] Automated privacy fulfilment/deletion workflow, data classification enforcement, DPIA/ROPA, incident playbooks and regulatory notification controls.
-- [ ] MFA, secret rotation, malware scanning, TLS deployment, backup/PITR, restore drills, disaster recovery, monitoring, SLO/RPO/RTO and load testing.
+- [~] TOTP MFA and password recovery are implemented; enforceable MFA policy, secret rotation, malware scanning, TLS deployment, backup/PITR, restore drills, disaster recovery, monitoring, SLO/RPO/RTO and load testing remain outstanding.
 - [ ] WCAG 2.2 AA audit, localization QA, migration rehearsal, security review and formal acceptance.
 
 ## Definition of done

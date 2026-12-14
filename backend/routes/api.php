@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\TenantContextController;
 use App\Http\Controllers\Api\TenantRegistrationController;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureSchoolRole;
+use App\Http\Middleware\EnsureSchoolPermission;
 use App\Http\Middleware\ResolveInvitationTenant;
 use App\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
@@ -131,7 +132,9 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('/{reportCardId}/submit', [ReportCardController::class, 'submit'])->whereNumber('reportCardId');
                     Route::post('/{reportCardId}/review', [ReportCardController::class, 'review'])->whereNumber('reportCardId');
                     Route::post('/{reportCardId}/approve', [ReportCardController::class, 'approve'])->whereNumber('reportCardId');
+                    ->middleware(EnsureSchoolPermission::class.':academics.report_cards.approve')
                     Route::post('/{reportCardId}/publish', [ReportCardController::class, 'publish'])->whereNumber('reportCardId');
+                    ->middleware(EnsureSchoolPermission::class.':academics.report_cards.publish')
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal')
@@ -146,6 +149,7 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/security-incidents', [DataGovernanceController::class, 'securityIncidents']);
                     Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident']);
                     Route::patch('/security-incidents/{incidentId}', [DataGovernanceController::class, 'updateSecurityIncident'])->whereNumber('incidentId');
+                    ->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage')
                     Route::get('/whatsapp-consents', [DataGovernanceController::class, 'whatsappConsents']);
                     Route::post('/whatsapp-consents', [DataGovernanceController::class, 'recordWhatsappConsent']);
                     Route::post('/whatsapp-consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawWhatsappConsent'])->whereNumber('consentId');
@@ -160,6 +164,7 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('/imports/students', [DapodikSyncController::class, 'uploadStudentImport']);
                     Route::post('/jobs/{jobId}/validate', [DapodikSyncController::class, 'validateStudentImport'])->whereNumber('jobId');
                     Route::post('/jobs/{jobId}/apply', [DapodikSyncController::class, 'applyStudentImport'])->whereNumber('jobId');
+                    ->middleware(EnsureSchoolPermission::class.':dapodik.import.apply')
                     Route::get('/exports/students', [DapodikSyncController::class, 'exportStudents']);
                 });
 
@@ -186,15 +191,19 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/fiscal-periods', [FinanceController::class, 'fiscalPeriods']);
                     Route::post('/fiscal-periods', [FinanceController::class, 'createFiscalPeriod']);
                     Route::post('/fiscal-periods/{periodId}/close', [FinanceController::class, 'closeFiscalPeriod'])->whereNumber('periodId');
+                    ->middleware(EnsureSchoolPermission::class.':finance.periods.close')
                     Route::get('/journal-entries', [FinanceController::class, 'journalEntries']);
                     Route::post('/journal-entries', [FinanceController::class, 'createJournalEntry']);
                     Route::post('/journal-entries/{entryId}/lines', [FinanceController::class, 'addJournalLine'])->whereNumber('entryId');
                     Route::post('/journal-entries/{entryId}/post', [FinanceController::class, 'postJournalEntry'])->whereNumber('entryId');
+                    ->middleware(EnsureSchoolPermission::class.':finance.journals.post')
                     Route::get('/invoices', [FinanceController::class, 'invoices']);
                     Route::post('/invoices', [FinanceController::class, 'createInvoice']);
                     Route::post('/payments', [FinanceController::class, 'recordPayment']);
+                    ->middleware(EnsureSchoolPermission::class.':finance.payments.record')
                     Route::post('/payments/{paymentId}/refunds', [FinanceController::class, 'requestRefund'])->whereNumber('paymentId');
                     Route::post('/refunds/{refundId}/review', [FinanceController::class, 'reviewRefund'])->whereNumber('refundId');
+                    ->middleware(EnsureSchoolPermission::class.':finance.refunds.approve')
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
@@ -217,6 +226,7 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/procurement-requests', [AssetInventoryController::class, 'procurementRequests']);
                     Route::post('/procurement-requests', [AssetInventoryController::class, 'createProcurementRequest']);
                     Route::post('/procurement-requests/{requestId}/review', [AssetInventoryController::class, 'reviewProcurementRequest'])->whereNumber('requestId');
+                    ->middleware(EnsureSchoolPermission::class.':inventory.procurement.review')
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
@@ -259,7 +269,9 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('/payroll-runs', [HumanResourcesController::class, 'createPayrollRun']);
                     Route::post('/payroll-runs/{runId}/submit', [HumanResourcesController::class, 'submitPayrollRun'])->whereNumber('runId');
                     Route::post('/payroll-runs/{runId}/approve', [HumanResourcesController::class, 'approvePayrollRun'])->whereNumber('runId');
+                    ->middleware(EnsureSchoolPermission::class.':hr.payroll.approve')
                     Route::post('/payroll-runs/{runId}/paid', [HumanResourcesController::class, 'markPayrollPaid'])->whereNumber('runId');
+                    ->middleware(EnsureSchoolPermission::class.':hr.payroll.mark_paid')
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal')
@@ -279,6 +291,7 @@ Route::prefix('v1')->group(function (): void {
 
             Route::middleware(EnsureSchoolRole::class.':principal')
                 ->post('/curriculum/{id}/activate', [CurriculumController::class, 'activate'])->whereNumber('id');
+                    ->middleware(EnsureSchoolPermission::class.':academics.curriculum.activate')
 
             Route::middleware(EnsureSchoolRole::class.':student')
                 ->prefix('student-portal')
@@ -342,7 +355,9 @@ Route::prefix('v1')->group(function (): void {
                 ->group(function (): void {
                     Route::post('/assessment-components', [AssessmentController::class, 'createComponent']);
                     Route::post('/assessments/{assessmentId}/lock-grades', [AssessmentController::class, 'lockGrades'])->whereNumber('assessmentId');
+                    ->middleware(EnsureSchoolPermission::class.':academics.grades.lock')
                     Route::post('/grade-change-requests/{requestId}/review', [AssessmentController::class, 'reviewGradeChange'])->whereNumber('requestId');
+                    ->middleware(EnsureSchoolPermission::class.':academics.grades.change_review')
                     Route::post('/schedule', [ScheduleController::class, 'create']);
                     Route::patch('/schedule/{id}', [ScheduleController::class, 'update'])->whereNumber('id');
                     Route::post('/schedule/{id}/publish', [ScheduleController::class, 'publish'])->whereNumber('id');

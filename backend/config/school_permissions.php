@@ -1,0 +1,66 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| School permission defaults
+|--------------------------------------------------------------------------
+|
+| Permissions are additive across a user's active memberships in the current
+| tenant. Unknown roles and permissions are denied. School-specific overrides
+| can be layered on this baseline in a later release.
+|
+*/
+
+return [
+    'roles' => [
+        'school_administrator' => ['*'],
+        'principal' => [
+            'finance.reports.view',
+            'finance.periods.close',
+            'finance.refunds.approve',
+            'dapodik.import.apply',
+            'privacy.incidents.manage',
+            'hr.payroll.approve',
+            'academics.report_cards.approve',
+            'academics.report_cards.publish',
+            'academics.grades.lock',
+            'academics.grades.change_review',
+            'academics.curriculum.activate',
+            'inventory.procurement.review',
+        ],
+        'school_treasurer' => [
+            'finance.reports.view',
+            'finance.journals.post',
+            'finance.payments.record',
+            'finance.periods.close',
+        ],
+        'school_tu' => ['inventory.procurement.review'],
+        'vice_principal_curriculum' => [
+            'academics.report_cards.approve',
+            'academics.report_cards.publish',
+            'academics.grades.lock',
+            'academics.grades.change_review',
+        ],
+        'teacher' => [],
+        'homeroom_teacher' => [],
+        'student' => [],
+        'parent_guardian' => [],
+    ],
+    'catalog' => [
+        'finance.reports.view',
+        'finance.periods.close',
+        'finance.journals.post',
+        'finance.payments.record',
+        'finance.refunds.approve',
+        'dapodik.import.apply',
+        'privacy.incidents.manage',
+        'hr.payroll.approve',
+        'hr.payroll.mark_paid',
+        'academics.report_cards.approve',
+        'academics.report_cards.publish',
+        'academics.grades.lock',
+        'academics.grades.change_review',
+        'academics.curriculum.activate',
+        'inventory.procurement.review',
+    ],
+];
