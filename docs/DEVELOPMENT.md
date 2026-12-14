@@ -87,3 +87,13 @@ docker compose build web
 ## Current state
 
 This is an actively developed foundation. The full academic, financial, administrative, and integration modules are not complete yet. Do not use production school data until the release checklist is satisfied.
+
+## Create the first platform administrator
+
+After the platform migrations complete, create the initial platform super administrator interactively. The password prompt is hidden and requires at least 12 characters:
+
+```powershell
+docker compose exec api php artisan siasmk:platform-admin
+```
+
+The command creates a user with the `platform_super_admin` role and writes an append-only platform audit event. Run it only for trusted administrators.
