@@ -39,8 +39,11 @@ final class TenantConnectionManager
 
     public function disconnect(): void
     {
-        DB::disconnect('tenant');
-        DB::purge('tenant');
+        if (config('database.connections.tenant') !== null) {
+            DB::disconnect('tenant');
+            DB::purge('tenant');
+        }
+
         config(['database.connections.tenant' => null]);
     }
 }
