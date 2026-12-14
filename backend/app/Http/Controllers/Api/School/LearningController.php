@@ -367,7 +367,7 @@ final class LearningController extends Controller
         return response()->json(['message' => 'Essay answer graded.']);
     }
 
-    public function createRemedial(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createRemedial(Request $request, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -376,6 +376,7 @@ final class LearningController extends Controller
             'reason' => ['required', 'string', 'max:180'], 'intervention_plan' => ['required', 'string', 'max:5000'],
             'scheduled_on' => ['nullable', 'date'],
         ]);
+        $this->assertCanManageStudentSubject($request, $staff, $context, (int) $data['student_id'], (int) $data['subject_id']);
         $id = DB::connection('tenant')->table('student_remedial_records')->insertGetId($data + [
             'status' => 'planned', 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -383,7 +384,7 @@ final class LearningController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('student_remedial_records')->where('id', $id)->first()], 201);
     }
 
-    public function createEnrichment(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createEnrichment(Request $request, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -391,6 +392,7 @@ final class LearningController extends Controller
             'activity' => ['required', 'string', 'max:180'], 'description' => ['nullable', 'string', 'max:5000'],
             'starts_on' => ['nullable', 'date'], 'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
         ]);
+        $this->assertCanManageStudentSubject($request, $staff, $context, (int) $data['student_id'], (int) $data['subject_id']);
         $id = DB::connection('tenant')->table('student_enrichment_records')->insertGetId($data + [
             'status' => 'planned', 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -408,7 +410,7 @@ final class LearningController extends Controller
         return response()->json($query->paginate(50));
     }
 
-    public function createPklPlacement(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createPklPlacement(Request $request, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -419,6 +421,7 @@ final class LearningController extends Controller
             'supervisor_name' => ['nullable', 'string', 'max:180'],
             'supervisor_phone' => ['nullable', 'string', 'max:40'],
         ]);
+        $this->assertCanManageStudent($request, $staff, $context, (int) $data['student_id']);
         $id = DB::connection('tenant')->table('pkl_placements')->insertGetId($data + [
             'status' => 'planned', 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -426,7 +429,7 @@ final class LearningController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('pkl_placements')->where('id', $id)->first()], 201);
     }
 
-    public function evaluatePkl(Request $request, int $placementId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function evaluatePkl(Request $request, int $placementId, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate([
             'evaluator_type' => ['required', 'in:school,industry'],
@@ -434,7 +437,9 @@ final class LearningController extends Controller
             'score' => ['required', 'numeric', 'min:0', 'max:100'],
             'feedback' => ['nullable', 'string', 'max:5000'],
         ]);
-        abort_unless(DB::connection('tenant')->table('pkl_placements')->where('id', $placementId)->exists(), 404, 'PKL placement not found.');
+        $placement = DB::connection('tenant')->table('pkl_placements')->where('id', $placementId)->first();
+        abort_if(!$placement, 404, 'PKL placement not found.');
+        $this->assertCanManageStudent($request, $staff, $context, (int) $placement->student_id);
         $id = DB::connection('tenant')->table('pkl_evaluations')->insertGetId($data + [
             'pkl_placement_id' => $placementId, 'evaluated_by' => $request->user()->id,
             'evaluated_at' => now(), 'created_at' => now(), 'updated_at' => now(),
@@ -443,7 +448,7 @@ final class LearningController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('pkl_evaluations')->where('id', $id)->first()], 201);
     }
 
-    public function createUkkAssessment(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createUkkAssessment(Request $request, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -455,6 +460,7 @@ final class LearningController extends Controller
             'result' => ['sometimes', 'in:pending,competent,not_competent'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
+        $this->assertCanManageStudent($request, $staff, $context, (int) $data['student_id']);
         $id = DB::connection('tenant')->table('ukk_assessments')->insertGetId($data + [
             'result' => $data['result'] ?? 'pending', 'assessed_by' => $request->user()->id,
             'created_at' => now(), 'updated_at' => now(),
@@ -473,7 +479,7 @@ final class LearningController extends Controller
         return response()->json($query->paginate(50));
     }
 
-    public function createPortfolioItem(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createPortfolioItem(Request $request, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -484,6 +490,7 @@ final class LearningController extends Controller
             'visibility' => ['sometimes', 'in:private,school,public'],
         ]);
         abort_unless(!empty($data['artifact_key']) || !empty($data['artifact_url']) || !empty($data['description']), 422, 'Portfolio item needs a description or artifact reference.');
+        $this->assertCanManageStudent($request, $staff, $context, (int) $data['student_id']);
         $id = DB::connection('tenant')->table('student_portfolio_items')->insertGetId($data + [
             'visibility' => $data['visibility'] ?? 'private', 'review_status' => 'pending',
             'created_at' => now(), 'updated_at' => now(),
@@ -492,9 +499,12 @@ final class LearningController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('student_portfolio_items')->where('id', $id)->first()], 201);
     }
 
-    public function reviewPortfolioItem(Request $request, int $itemId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function reviewPortfolioItem(Request $request, int $itemId, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate(['decision' => ['required', 'in:approved,rejected']]);
+        $item = DB::connection('tenant')->table('student_portfolio_items')->where('id', $itemId)->first();
+        abort_if(!$item, 404, 'Portfolio item not found.');
+        $this->assertCanManageStudent($request, $staff, $context, (int) $item->student_id);
         $updated = DB::connection('tenant')->table('student_portfolio_items')->where('id', $itemId)->where('review_status', 'pending')->update([
             'review_status' => $data['decision'], 'reviewed_by' => $request->user()->id,
             'reviewed_at' => now(), 'updated_at' => now(),
@@ -514,7 +524,7 @@ final class LearningController extends Controller
         return response()->json($query->paginate(50));
     }
 
-    public function createCertification(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createCertification(Request $request, StaffAuthorization $staff, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -524,6 +534,7 @@ final class LearningController extends Controller
             'issued_on' => ['nullable', 'date'], 'expires_on' => ['nullable', 'date', 'after_or_equal:issued_on'],
             'verification_url' => ['nullable', 'url', 'max:500'],
         ]);
+        $this->assertCanManageStudent($request, $staff, $context, (int) $data['student_id']);
         $id = DB::connection('tenant')->table('student_certifications')->insertGetId($data + ['created_at' => now(), 'updated_at' => now()]);
         $audit->record('school.vocational.certification_created', $request->user()->id, $context->id(), 'student_certifications', (string) $id, ['student_id' => $data['student_id']], $request);
         return response()->json(['data' => DB::connection('tenant')->table('student_certifications')->where('id', $id)->first()], 201);
@@ -568,6 +579,23 @@ final class LearningController extends Controller
                 'exam_attempts.expires_at', 'exam_attempts.total_score')
             ->orderBy('exam_sessions.starts_at')->paginate(50);
         return response()->json($rows);
+    }
+
+
+    private function assertCanManageStudent(Request $request, StaffAuthorization $staff, TenantContext $context, int $studentId): void
+    {
+        if ($staff->isSchoolAdministrator($request, $context->id())) return;
+        $profileId = $staff->profileId($request);
+        $authorized = $profileId && DB::connection('tenant')->table('student_enrollments')
+            ->join('staff_class_assignments', function ($join) use ($profileId): void {
+                $join->on('staff_class_assignments.academic_class_id', '=', 'student_enrollments.academic_class_id')
+                    ->where('staff_class_assignments.staff_profile_id', '=', $profileId)
+                    ->where('staff_class_assignments.status', '=', 'active');
+            })
+            ->where('student_enrollments.student_id', $studentId)
+            ->where('student_enrollments.enrollment_status', 'active')
+            ->exists();
+        abort_unless($authorized, 403, 'No active class assignment for this student.');
     }
 
 }
