@@ -18,20 +18,6 @@ return new class extends Migration {
             $table->text('review_note')->nullable();
         });
 
-        Schema::connection('tenant')->create('portal_invitations', function (Blueprint $table): void {
-            $table->id();
-            $table->string('account_type', 24);
-            $table->unsignedBigInteger('target_id');
-            $table->string('token_hash', 255);
-            $table->string('status', 24)->default('pending');
-            $table->timestampTz('expires_at');
-            $table->unsignedBigInteger('created_by');
-            $table->unsignedBigInteger('claimed_by')->nullable();
-            $table->timestampTz('claimed_at')->nullable();
-            $table->timestampsTz();
-            $table->index(['account_type', 'target_id', 'status']);
-        });
-
         Schema::connection('tenant')->create('staff_user_accounts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('staff_profile_id')->unique()->constrained('staff_profiles')->cascadeOnDelete();
@@ -45,7 +31,6 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::connection('tenant')->dropIfExists('staff_user_accounts');
-        Schema::connection('tenant')->dropIfExists('portal_invitations');
         Schema::connection('tenant')->table('admission_applications', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('student_id');
             $table->dropColumn('review_note');
