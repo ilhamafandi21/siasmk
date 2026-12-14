@@ -4,10 +4,13 @@ namespace App\Console\Commands;
 
 use App\Models\Tenant;
 use App\Support\Audit\PlatformAuditEventWriter;
+use App\Support\Tenancy\TenantConnectionManager;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 final class ProvisionTenant extends Command
@@ -16,8 +19,10 @@ final class ProvisionTenant extends Command
 
     protected $description = 'Provision an isolated PostgreSQL database and role for a school tenant.';
 
-    public function handle(PlatformAuditEventWriter $audit): int
-    {
+    public function handle(
+        PlatformAuditEventWriter $audit,
+        TenantConnectionManager $connections,
+    ): int {
         $name = (string) $this->argument('name');
         $slug = strtolower((string) $this->argument('slug'));
 
@@ -38,6 +43,7 @@ final class ProvisionTenant extends Command
         $pdo = DB::connection('provisioner')->getPdo();
         $databaseCreated = false;
         $roleCreated = false;
+        $tenant = null;
 
         try {
             $pdo->exec(
@@ -49,35 +55,53 @@ final class ProvisionTenant extends Command
             $pdo->exec('CREATE DATABASE "'.$database.'" OWNER "'.$username.'"');
             $databaseCreated = true;
 
-            $tenant = DB::connection('pgsql')->transaction(function () use ($name, $slug, $database, $username, $password, $audit): Tenant {
-                $tenant = Tenant::create([
-                    'name' => $name,
-                    'slug' => $slug,
-                    'status' => 'active',
-                    'database_host' => env('TENANT_DB_HOST', 'postgres'),
-                    'database_port' => (int) env('TENANT_DB_PORT', 5432),
-                    'database_name' => $database,
-                    'database_username' => $username,
-                    'database_password_encrypted' => Crypt::encryptString($password),
-                ]);
+            $tenant = Tenant::create([
+                'name' => $name,
+                'slug' => $slug,
+                'status' => 'provisioning',
+                'database_host' => env('TENANT_DB_HOST', 'postgres'),
+                'database_port' => (int) env('TENANT_DB_PORT', 5432),
+                'database_name' => $database,
+                'database_username' => $username,
+                'database_password_encrypted' => Crypt::encryptString($password),
+            ]);
 
+            $connections->connect($tenant, allowProvisioning: true);
+            $migrationExit = Artisan::call('migrate', [
+                '--database' => 'tenant',
+                '--path' => 'database/migrations/tenant',
+                '--force' => true,
+                '--no-interaction' => true,
+            ]);
+            $this->output->write(Artisan::output());
+            $connections->disconnect();
+
+            if ($migrationExit !== self::SUCCESS) {
+                throw new RuntimeException('Initial tenant schema migration failed.');
+            }
+
+            DB::connection('pgsql')->transaction(function () use ($tenant, $audit): void {
+                $tenant->update(['status' => 'active']);
                 $audit->record(
                     eventKey: 'tenant.provisioned',
                     tenantId: $tenant->id,
                     subjectType: Tenant::class,
                     subjectId: (string) $tenant->id,
-                    metadata: ['database' => $database, 'database_role' => $username],
+                    metadata: ['database' => $tenant->database_name, 'database_role' => $tenant->database_username],
                 );
-
-                return $tenant;
             });
 
-            $this->info("Tenant created: {$tenant->name} ({$tenant->slug})");
+            $this->info("Tenant created and initialized: {$tenant->name} ({$tenant->slug})");
             $this->line("Tenant registry ID: {$tenant->id}");
             $this->line("Database: {$database}");
             $this->line('Database credentials are stored encrypted in the platform registry.');
             return self::SUCCESS;
         } catch (Throwable $exception) {
+            $connections->disconnect();
+
+            if ($tenant) {
+                Tenant::query()->whereKey($tenant->id)->delete();
+            }
             if ($databaseCreated) {
                 $pdo->exec('DROP DATABASE IF EXISTS "'.$database.'"');
             }
@@ -86,7 +110,7 @@ final class ProvisionTenant extends Command
             }
 
             report($exception);
-            $this->error('Tenant provisioning failed. No tenant credentials were displayed.');
+            $this->error('Tenant provisioning failed. The partial tenant was cleaned up where possible.');
             return self::FAILURE;
         }
     }
