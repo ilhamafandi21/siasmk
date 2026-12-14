@@ -43,9 +43,12 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/{resource}/{id}', [AcademicResourceController::class, 'show'])->whereNumber('id');
                 });
 
-            Route::get('/students', [PeopleController::class, 'students']);
-            Route::get('/students/{id}', [PeopleController::class, 'showStudent'])->whereNumber('id');
-            Route::get('/staff', [PeopleController::class, 'staff']);
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
+                ->group(function (): void {
+                    Route::get('/students', [PeopleController::class, 'students']);
+                    Route::get('/students/{id}', [PeopleController::class, 'showStudent'])->whereNumber('id');
+                    Route::get('/staff', [PeopleController::class, 'staff']);
+                });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu,homeroom_teacher')
                 ->group(function (): void {
