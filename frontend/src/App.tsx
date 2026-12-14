@@ -6,7 +6,7 @@ type Membership = { tenant_id: number; school: string; slug: string; role: strin
 type User = { id: number; name: string; username: string; email: string; memberships: Membership[] };
 type Row = Record<string, unknown>;
 type Page<T> = { data: T[]; current_page?: number; last_page?: number; total?: number };
-type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning';
+type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning' | 'studentLearning';
 
 const academicResources = [
   ['academic-years', 'Tahun Ajaran'], ['semesters', 'Semester'], ['study-programs', 'Program Keahlian'],
@@ -42,6 +42,7 @@ const navigation: { id: Tab; label: string; roles?: string[] }[] = [
   { id: 'integrations', label: 'Integrasi WhatsApp', roles: ['school_administrator', 'principal', 'school_tu'] },
   { id: 'dapodik', label: 'Dapodik', roles: ['school_administrator', 'principal', 'school_tu'] },
   { id: 'learning', label: 'Pembelajaran & Vokasi', roles: ['school_administrator', 'principal', 'vice_principal_curriculum', 'teacher', 'homeroom_teacher'] },
+  { id: 'studentLearning', label: 'Tugas & Ujian', roles: ['student'] },
 ];
 
 function errorMessage(error: unknown): string {
@@ -98,6 +99,7 @@ function App() {
       if (tab === 'privacy') path = resource === 'incidents' ? '/school/privacy/security-incidents' : resource === 'requests' ? '/school/privacy/data-subject-requests' : '/school/privacy/consents';
       if (tab === 'integrations') path = '/school/integrations/whatsapp/outbox';
       if (tab === 'dapodik') path = '/school/dapodik/jobs';
+      if (tab === 'studentLearning') path = resource === 'exams' ? '/school/student-portal/exams' : '/school/student-portal/assignments';
       if (tab === 'learning') {
         const paths: Record<string, string> = {
           assignments: '/school/learning/assignments', exams: '/school/learning/exams',
@@ -123,7 +125,7 @@ function App() {
 
   useEffect(() => {
     const defaults: Partial<Record<Tab, string>> = {
-      academic: 'academic-years', finance: 'accounts', hr: 'contracts',
+      academic: 'academic-years', finance: 'accounts', hr: 'contracts', studentLearning: 'assignments',
       assets: 'assets', office: 'correspondence', library: 'books',
       privacy: 'consents', integrations: 'outbox', dapodik: 'jobs', learning: 'assignments',
     };
@@ -313,12 +315,103 @@ function App() {
 
       {tab === 'dapodik' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang pekerjaan sinkronisasi</button></div><DataTable rows={rows} busy={busy} actions={(row) => <>{row.status === 'uploaded' && <button className="small-button" onClick={() => void submitJson(`/school/dapodik/jobs/${Number(row.id)}/validate`, {})}>Validasi</button>}{row.status === 'validated' && <button className="small-button" onClick={() => void submitJson(`/school/dapodik/jobs/${Number(row.id)}/apply`, {})}>Terapkan</button>}</>} /><DapodikUploadForm busy={busy} onSubmit={(form) => void submitFile('/school/dapodik/imports/students', form)} /><SimpleForm title="Tambah mapping kolom siswa" fields={['local_field|Field SIASMK (student_number/full_name/national_student_number/gender/birth_date)','dapodik_field|Nama kolom file Dapodik','owner_system|Pemilik data (dapodik/siasmk)']} onSubmit={(body) => void submitJson('/school/dapodik/mappings', body)} busy={busy} /><p className="muted">Adapter saat ini menggunakan CSV dengan mapping yang dikonfigurasi. Cocokkan format dengan file resmi Dapodik sekolah sebelum impor operasional.</p></section>}
 
+      {tab === 'studentLearning' && <StudentLearningPanel token={token} tenantSlug={tenantSlug} resource={resource} rows={rows} busy={busy} onRefresh={() => void loadData()} onNotice={setNotice} onResourceChange={setResource} />}
       {tab === 'portal' && <section className="data-panel"><DataTable rows={rows} busy={busy} /><p className="muted">{isParent ? 'Data anak hanya ditampilkan jika hubungan wali diverifikasi dan akses portal diaktifkan sekolah.' : 'Portal siswa menampilkan data milik akun siswa yang telah diverifikasi.'}</p></section>}
       <footer className="app-footer"><span>SIASMK · Development build</span><span>Data sekolah terisolasi · Hak akses berbasis peran</span></footer>
     </main>
   </div>;
 }
 
+
+
+type StudentQuestion = { id: number; question_type: string; display_order: number; snapshot_prompt: string; snapshot_options: string | { option_key: string; option_text: string }[]; points: number };
+type StudentAttempt = { id: number; expires_at: string; status: string };
+
+function StudentLearningPanel({ token, tenantSlug, resource, rows, busy, onRefresh, onNotice, onResourceChange }: {
+  token: string | null; tenantSlug: string; resource: string; rows: Row[]; busy: boolean;
+  onRefresh: () => void; onNotice: (message: string) => void; onResourceChange: (value: string) => void;
+}) {
+  const [selectedAssignment, setSelectedAssignment] = useState<number | null>(null);
+  const [submissionText, setSubmissionText] = useState('');
+  const [attempt, setAttempt] = useState<StudentAttempt | null>(null);
+  const [questions, setQuestions] = useState<StudentQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<number, { selected_option?: string; answer_text?: string }>>({});
+  const [actionBusy, setActionBusy] = useState(false);
+
+  async function startExam(examId: number) {
+    if (!token) return;
+    setActionBusy(true); onNotice('');
+    try {
+      const result = await api<{ attempt: StudentAttempt; questions: StudentQuestion[] }>('/school/student-portal/exams/' + examId + '/start', { method: 'POST', token, tenantSlug, body: {} });
+      setAttempt(result.attempt); setQuestions(result.questions); setAnswers({});
+      onNotice('Ujian dimulai. Simpan setiap jawaban ke server sebelum mengirim ujian.');
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setActionBusy(false); }
+  }
+
+  async function saveAnswer(question: StudentQuestion) {
+    if (!token || !attempt) return;
+    const answer = answers[question.id] ?? {};
+    setActionBusy(true);
+    try {
+      await api('/school/student-portal/exam-attempts/' + attempt.id + '/answers', { method: 'POST', token, tenantSlug, body: { exam_session_question_id: question.id, ...answer } });
+      onNotice('Jawaban nomor ' + question.display_order + ' tersimpan.');
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setActionBusy(false); }
+  }
+
+  async function submitExam() {
+    if (!token || !attempt) return;
+    if (!window.confirm('Kirim jawaban ujian sekarang? Setelah dikirim, jawaban tidak dapat diubah.')) return;
+    setActionBusy(true);
+    try {
+      await api('/school/student-portal/exam-attempts/' + attempt.id + '/submit', { method: 'POST', token, tenantSlug, body: {} });
+      setAttempt(null); setQuestions([]); setAnswers({});
+      onNotice('Ujian berhasil dikirim. Nilai essay menunggu pemeriksaan guru jika ada.');
+      onRefresh();
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setActionBusy(false); }
+  }
+
+  async function submitAssignment() {
+    if (!token || !selectedAssignment || !submissionText.trim()) return;
+    setActionBusy(true);
+    try {
+      await api('/school/student-portal/assignments/' + selectedAssignment + '/submit', { method: 'POST', token, tenantSlug, body: { submission_text: submissionText } });
+      setSelectedAssignment(null); setSubmissionText('');
+      onNotice('Tugas berhasil dikumpulkan.'); onRefresh();
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setActionBusy(false); }
+  }
+
+  return <section className="data-panel">
+    <div className="panel-toolbar"><select value={resource} onChange={(e) => onResourceChange(e.target.value)}><option value="assignments">Daftar tugas</option><option value="exams">Jadwal ujian</option></select><button className="secondary-button" onClick={onRefresh}>Muat ulang</button></div>
+    {resource === 'assignments' && <>
+      <div className="table-wrap"><table><thead><tr><th>Tugas</th><th>Batas waktu</th><th>Status</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>
+        {rows.map((row) => <tr key={String(row.id)}><td>{String(row.title ?? '-')}</td><td>{String(row.due_at ?? '-')}</td><td>{String(row.submission_status ?? 'Belum dikumpulkan')}</td><td>{String(row.score ?? '-')}</td><td><button className="small-button" disabled={!!row.submission_status || busy} onClick={() => setSelectedAssignment(Number(row.id))}>Kumpulkan</button></td></tr>)}
+        {!rows.length && <tr><td colSpan={5}>Belum ada tugas yang diterbitkan.</td></tr>}
+      </tbody></table></div>
+      {selectedAssignment && <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void submitAssignment(); }}><h3>Pengumpulan tugas #{selectedAssignment}</h3><label>Jawaban / tautan portofolio<textarea rows={5} value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} required /></label><button disabled={actionBusy || !submissionText.trim()}>Kirim tugas</button><button type="button" className="secondary-button" onClick={() => setSelectedAssignment(null)}>Batal</button></form>}
+    </>}
+    {resource === 'exams' && <>
+      <div className="table-wrap"><table><thead><tr><th>Ujian</th><th>Mulai</th><th>Selesai</th><th>Status</th><th>Nilai objektif</th><th>Aksi</th></tr></thead><tbody>
+        {rows.map((row) => <tr key={String(row.id)}><td>{String(row.title ?? '-')}</td><td>{String(row.starts_at ?? '-')}</td><td>{String(row.ends_at ?? '-')}</td><td>{String(row.attempt_status ?? 'Belum dimulai')}</td><td>{String(row.total_score ?? '-')}</td><td><button className="small-button" disabled={actionBusy || (!!row.attempt_status && row.attempt_status !== 'in_progress')} onClick={() => void startExam(Number(row.id))}>{row.attempt_status === 'in_progress' ? 'Lanjutkan' : 'Mulai'}</button></td></tr>)}
+        {!rows.length && <tr><td colSpan={6}>Belum ada ujian yang diterbitkan.</td></tr>}
+      </tbody></table></div>
+      {attempt && <div className="inline-form"><h3>Ujian aktif · berakhir {new Date(attempt.expires_at).toLocaleString('id-ID')}</h3>
+        {questions.map((question) => {
+          const options = typeof question.snapshot_options === 'string' ? JSON.parse(question.snapshot_options) as { option_key: string; option_text: string }[] : question.snapshot_options;
+          const answer = answers[question.id] ?? {};
+          return <div className="question-card" key={question.id}><strong>{question.display_order}. {question.snapshot_prompt}</strong>
+            {question.question_type === 'essay' ? <textarea rows={4} value={answer.answer_text ?? ''} onChange={(e) => setAnswers((old) => ({ ...old, [question.id]: { answer_text: e.target.value } }))} /> : <select value={answer.selected_option ?? ''} onChange={(e) => setAnswers((old) => ({ ...old, [question.id]: { selected_option: e.target.value } }))}><option value="">Pilih jawaban</option>{options.map((option) => <option key={option.option_key} value={option.option_key}>{option.option_key}. {option.option_text}</option>)}</select>}
+            <button className="small-button" disabled={actionBusy} onClick={() => void saveAnswer(question)}>Simpan jawaban</button>
+          </div>;
+        })}
+        <button disabled={actionBusy} onClick={() => void submitExam()}>Kirim seluruh ujian</button>
+      </div>}
+    </>}
+  </section>;
+}
 
 function ArchiveUploadForm({ busy, onSubmit }: { busy: boolean; onSubmit: (form: FormData) => void }) {
   const [documentType, setDocumentType] = useState('general');
