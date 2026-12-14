@@ -35,10 +35,11 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     environment:
+      APP_NAME: SIASMK
       APP_ENV: ${APP_ENV:-local}
       APP_DEBUG: ${APP_DEBUG:-true}
       APP_KEY: ${APP_KEY:-}
-      APP_URL: http://localhost:${API_PORT:-8081}
+      APP_URL: http://localhost:${HTTP_PORT:-8080}
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: 5432
@@ -47,8 +48,8 @@ services:
       DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-    ports:
-      - "${API_PORT:-8081}:8000"
+    expose:
+      - "8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,16 +63,22 @@ services:
       dockerfile: Dockerfile
     command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=120"]
     environment:
+      APP_NAME: SIASMK
       APP_ENV: ${APP_ENV:-local}
+      APP_KEY: ${APP_KEY:-}
+      DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: 5432
       DB_DATABASE: ${PLATFORM_DB_DATABASE:-siasmk_platform}
       DB_USERNAME: ${PLATFORM_DB_USERNAME:-siasmk_platform}
       DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
       REDIS_HOST: redis
+      REDIS_PORT: 6379
     depends_on:
-      api:
-        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   scheduler:
@@ -80,16 +87,39 @@ services:
       dockerfile: Dockerfile
     command: ["sh", "-c", "while true; do php artisan schedule:run --verbose --no-interaction; sleep 60; done"]
     environment:
+      APP_NAME: SIASMK
       APP_ENV: ${APP_ENV:-local}
+      APP_KEY: ${APP_KEY:-}
+      DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: 5432
       DB_DATABASE: ${PLATFORM_DB_DATABASE:-siasmk_platform}
       DB_USERNAME: ${PLATFORM_DB_USERNAME:-siasmk_platform}
       DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
       REDIS_HOST: redis
+      REDIS_PORT: 6379
     depends_on:
-      api:
-        condition: service_started
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    expose:
+      - "80"
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: ./infra/nginx
+      dockerfile: Dockerfile
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      - api
+      - web
     restart: unless-stopped
 
 volumes:
