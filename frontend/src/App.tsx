@@ -246,7 +246,7 @@ function App() {
   }
 
   if (!tenantSlug || !activeMembership) {
-    if (isPlatformAdmin) return <PlatformConsole token={token} memberships={user.memberships} onOpenSchool={chooseTenant} onLogout={logout} />;
+    if (isPlatformAdmin) return <PlatformConsole token={token} memberships={user.memberships} mfaEnabled={!!user.mfa_enabled} onMfaEnabledChange={(enabled) => { const updated = { ...user, mfa_enabled: enabled }; setUser(updated); sessionStorage.setItem('siasmk_user', JSON.stringify(updated)); }} onOpenSchool={chooseTenant} onLogout={logout} />;
     return <main className="auth-shell"><section className="auth-panel">
       <div className="brand"><span className="brand-mark">S</span><span>SIASMK</span></div>
       <h1>Pilih sekolah</h1><p className="muted">Pilih sekolah yang sudah terhubung atau klaim undangan portal dari sekolah.</p>
@@ -350,8 +350,9 @@ type StudentAttempt = { id: number; expires_at: string; status: string };
 
 type PlatformRegistration = { id: number; school_name: string; slug: string; contact_name: string; contact_email: string; contact_phone: string | null; notes: string | null; status: string; created_at: string };
 
-function PlatformConsole({ token, memberships, onOpenSchool, onLogout }: {
-  token: string | null; memberships: Membership[]; onOpenSchool: (slug: string) => void; onLogout: () => void;
+function PlatformConsole({ token, memberships, mfaEnabled, onMfaEnabledChange, onOpenSchool, onLogout }: {
+  token: string | null; memberships: Membership[]; mfaEnabled: boolean; onMfaEnabledChange: (enabled: boolean) => void;
+  onOpenSchool: (slug: string) => void; onLogout: () => void;
 }) {
   const [rows, setRows] = useState<PlatformRegistration[]>([]);
   const [filter, setFilter] = useState('pending');
@@ -394,6 +395,7 @@ function PlatformConsole({ token, memberships, onOpenSchool, onLogout }: {
       {rows.map((row) => <tr key={row.id}><td><strong>{row.school_name}</strong><small>{row.slug}</small></td><td>{row.contact_name}<small>{row.contact_email}</small><small>{row.contact_phone ?? ''}</small></td><td>{row.status}</td><td>{new Date(row.created_at).toLocaleString('id-ID')}<small>{row.notes ?? ''}</small></td><td>{row.status === 'pending' ? <><button className="small-button" disabled={busy} onClick={() => void review(row.id, 'approve')}>Setujui</button><button className="small-button" disabled={busy} onClick={() => void review(row.id, 'reject')}>Tolak</button></> : row.status === 'approved' ? <code>docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-provision "{row.school_name}" {row.slug} --registration-request={row.id}</code> : row.status}</td></tr>)}
       {!rows.length && <tr><td colSpan={5}>{busy ? 'Memuat…' : 'Tidak ada permohonan pada status ini.'}</td></tr>}
     </tbody></table></div>
+    {token && <AccountSecurityPanel token={token} enabled={mfaEnabled} onEnabledChange={onMfaEnabledChange} onNotice={setNotice} />}
     <button className="secondary-button" onClick={onLogout}>Keluar</button>
   </section></main>;
 }
