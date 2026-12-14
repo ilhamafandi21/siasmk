@@ -112,6 +112,34 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+
+  provisioner:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "list", "--raw"]
+    environment:
+      APP_NAME: SIASMK
+      APP_ENV: local
+      APP_KEY: ${APP_KEY:-}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${PLATFORM_DB_DATABASE:-siasmk_platform}
+      DB_USERNAME: ${PLATFORM_DB_USERNAME:-siasmk_platform}
+      DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
+      DB_PROVISIONER_HOST: postgres
+      DB_PROVISIONER_PORT: 5432
+      DB_PROVISIONER_DATABASE: postgres
+      DB_PROVISIONER_USERNAME: ${POSTGRES_USER:-siasmk_bootstrap}
+      DB_PROVISIONER_PASSWORD: ${POSTGRES_PASSWORD:-local-only-bootstrap-password}
+      TENANT_DB_HOST: postgres
+      TENANT_DB_PORT: 5432
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   web:
     build:
       context: ./frontend
