@@ -66,7 +66,13 @@ docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-pr
 
 The command creates a restricted PostgreSQL role and a separate database, stores the database password encrypted in the platform registry, runs the initial school schema migrations, and only then activates the tenant. The generated tenant password is never printed.
 
-After provisioning the tenant, create or attach the first school administrator from a trusted operator shell. This is a CLI-only bootstrap action; the long-running API does not receive PostgreSQL bootstrap credentials:
+For a school that has submitted a registration request and received platform approval, pass the request ID so the provisioning command records the completed onboarding step:
+
+```powershell
+docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-provision "SMK Negeri 1" smkn1 --registration-request=12
+```
+
+For manually created schools, omit the option. After provisioning the tenant, create or attach the first school administrator from a trusted operator shell. This is a CLI-only bootstrap action; the long-running API does not receive PostgreSQL bootstrap credentials:
 
 ```powershell
 docker compose --profile tools run --rm provisioner php artisan siasmk:school-admin smkn1 --name="School Administrator" --username=admin-smkn1 --email=admin@example.sch.id
@@ -118,7 +124,7 @@ The PostgreSQL init script runs only when the data volume is empty. If you chang
 - Tenant DB credentials are encrypted at rest using Laravel encryption. Set a stable, private `APP_KEY` before creating tenant registry entries.
 - The tenant resolver is middleware for tenant-scoped routes; routes must explicitly apply authentication and tenant resolution.
 - Tenant provisioning uses a separate one-shot CLI container with PostgreSQL bootstrap credentials. Do not inject those credentials into the API, queue worker or scheduler containers.
-- The initial school administrator is provisioned from a trusted CLI session. A self-service registration and approval workflow is not yet available.
+- Schools can submit a public registration request. Platform administrators approve/reject requests; actual database provisioning and initial administrator creation remain trusted CLI operations. Contact details are not treated as verified until an operator completes the school's onboarding checks.
 - Production still needs managed secret storage, TLS, backup/PITR, restore drills, MFA, security monitoring, and a reviewed tenant provisioning workflow.
 
 ## Current state

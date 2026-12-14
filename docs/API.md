@@ -2,6 +2,13 @@
 
 Base path: `/api/v1`. Protected routes require `Authorization: Bearer <token>`. School routes also require `X-Tenant-Slug: <school-slug>`. The slug selects a tenant only; the API verifies active membership in the platform database before opening the school's isolated database.
 
+## School registration and platform administration
+
+- Public registration request: `POST /public/school-registration-requests` (rate limited; creates a pending request only).
+- Platform administrators: `GET /platform/tenant-registration-requests?status=pending`, `POST /platform/tenant-registration-requests/{id}/review` with `decision=approve|reject` and a rejection reason when rejecting.
+- Approved requests are provisioned from a trusted operator shell using `siasmk:tenant-provision {school_name} {slug} --registration-request={id}`. The command validates the approved request and marks it provisioned only after the tenant database and schema are active.
+- Initial school administrator: `siasmk:school-admin {slug} --name=... --username=... --email=...` (trusted CLI only; prompts for a hidden password for a new user).
+
 ## Authentication and platform
 
 - `POST /auth/login` — `identifier` (username/email), `password`, optional `device_name`.

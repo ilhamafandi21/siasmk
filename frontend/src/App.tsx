@@ -224,6 +224,7 @@ function App() {
       </form>
       {notice && <p className="notice error">{notice}</p>}
       <p className="footnote">API: {health === 'online' ? 'Terhubung' : health === 'checking' ? 'Memeriksa…' : 'Tidak tersedia'}</p>
+      <details className="registration-details"><summary>Daftarkan sekolah baru</summary><SchoolRegistrationForm onNotice={setNotice} /></details>
     </section></main>;
   }
 
@@ -326,6 +327,41 @@ function App() {
 
 type StudentQuestion = { id: number; question_type: string; display_order: number; snapshot_prompt: string; snapshot_options: string | { option_key: string; option_text: string }[]; points: number };
 type StudentAttempt = { id: number; expires_at: string; status: string };
+
+
+function SchoolRegistrationForm({ onNotice }: { onNotice: (message: string) => void }) {
+  const [schoolName, setSchoolName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); onNotice('');
+    try {
+      const result = await api<{ message: string; request_id: number }>('/public/school-registration-requests', {
+        method: 'POST',
+        body: { school_name: schoolName, slug: slug.toLowerCase().trim(), contact_name: contactName, contact_email: contactEmail, contact_phone: contactPhone || undefined, notes: notes || undefined },
+      });
+      onNotice(result.message + ' Nomor permohonan: ' + result.request_id + '.');
+      setSchoolName(''); setSlug(''); setContactName(''); setContactEmail(''); setContactPhone(''); setNotes('');
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  return <form className="form-stack registration-form" onSubmit={submit}>
+    <p className="muted">Permohonan akan ditinjau administrator platform. Pengajuan belum otomatis membuat akun atau database sekolah.</p>
+    <label>Nama sekolah<input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} required maxLength={180} /></label>
+    <label>Slug sekolah<input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="smk-negeri-1" pattern="[a-z0-9]+(-[a-z0-9]+)*" required maxLength={80} /></label>
+    <label>Nama penanggung jawab<input value={contactName} onChange={(e) => setContactName(e.target.value)} required maxLength={180} /></label>
+    <label>Email kontak<input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} required maxLength={255} /></label>
+    <label>Nomor telepon (opsional)<input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} maxLength={40} /></label>
+    <label>Catatan (opsional)<textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={3000} /></label>
+    <button disabled={busy}>{busy ? 'Mengirim…' : 'Kirim permohonan'}</button>
+  </form>;
+}
 
 function StudentLearningPanel({ token, tenantSlug, resource, rows, busy, onRefresh, onNotice, onResourceChange }: {
   token: string | null; tenantSlug: string; resource: string; rows: Row[]; busy: boolean;

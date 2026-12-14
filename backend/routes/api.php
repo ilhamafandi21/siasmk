@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\School\LearningController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\TenantContextController;
+use App\Http\Controllers\Api\TenantRegistrationController;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureSchoolRole;
 use App\Http\Middleware\ResolveInvitationTenant;
@@ -46,8 +47,16 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:60,1');
     Route::post('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:120,1');
 
+    Route::post('/public/school-registration-requests', [TenantRegistrationController::class, 'store'])
+        ->middleware('throttle:3,60');
+
     Route::middleware(['auth:sanctum', EnsurePlatformRole::class.':platform_super_admin,platform_admin'])
-        ->get('/platform/status', fn () => response()->json(['status' => 'ok', 'scope' => 'platform-admin']));
+        ->prefix('platform')
+        ->group(function (): void {
+            Route::get('/status', fn () => response()->json(['status' => 'ok', 'scope' => 'platform-admin']));
+            Route::get('/tenant-registration-requests', [TenantRegistrationController::class, 'index']);
+            Route::post('/tenant-registration-requests/{requestId}/review', [TenantRegistrationController::class, 'review'])->whereNumber('requestId');
+        });
 
     Route::prefix('auth')->group(function (): void {
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');

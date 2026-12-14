@@ -15,7 +15,7 @@ use Throwable;
 
 final class ProvisionTenant extends Command
 {
-    protected $signature = 'siasmk:tenant-provision {name} {slug}';
+    protected $signature = 'siasmk:tenant-provision {name} {slug} {--registration-request= : Approved registration request ID}';
 
     protected $description = 'Provision an isolated PostgreSQL database and role for a school tenant.';
 
@@ -29,6 +29,17 @@ final class ProvisionTenant extends Command
         if (trim($name) === '' || mb_strlen($name) > 180 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
             $this->error('Invalid tenant name or slug. Slug must use lowercase letters, numbers, and single hyphens.');
             return self::FAILURE;
+        }
+
+        $registrationId = $this->option('registration-request');
+        $registration = null;
+        if ($registrationId !== null) {
+            $registration = DB::connection('pgsql')->table('tenant_registration_requests')
+                ->where('id', (int) $registrationId)->where('status', 'approved')->first();
+            if (!$registration || $registration->slug !== $slug || $registration->school_name !== $name) {
+                $this->error('Registration request must exist, be approved, and match the exact school name and slug.');
+                return self::FAILURE;
+            }
         }
 
         if (Tenant::query()->where('slug', $slug)->exists()) {
@@ -80,8 +91,13 @@ final class ProvisionTenant extends Command
                 throw new RuntimeException('Initial tenant schema migration failed.');
             }
 
-            DB::connection('pgsql')->transaction(function () use ($tenant, $audit): void {
+            DB::connection('pgsql')->transaction(function () use ($tenant, $audit, $registrationId): void {
                 $tenant->update(['status' => 'active']);
+                if ($registrationId !== null) {
+                    DB::connection('pgsql')->table('tenant_registration_requests')
+                        ->where('id', (int) $registrationId)->where('status', 'approved')
+                        ->update(['status' => 'provisioned', 'provisioned_tenant_id' => $tenant->id, 'updated_at' => now()]);
+                }
                 $audit->record(
                     eventKey: 'tenant.provisioned',
                     tenantId: $tenant->id,
