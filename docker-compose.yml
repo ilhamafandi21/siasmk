@@ -1,0 +1,97 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-siasmk_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-siasmk_platform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-siasmk_platform} -d ${POSTGRES_DB:-siasmk_platform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      APP_KEY: ${APP_KEY:-}
+      APP_URL: http://localhost:${API_PORT:-8081}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${PLATFORM_DB_DATABASE:-siasmk_platform}
+      DB_USERNAME: ${PLATFORM_DB_USERNAME:-siasmk_platform}
+      DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "${API_PORT:-8081}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=120"]
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${PLATFORM_DB_DATABASE:-siasmk_platform}
+      DB_USERNAME: ${PLATFORM_DB_USERNAME:-siasmk_platform}
+      DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
+      REDIS_HOST: redis
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["sh", "-c", "while true; do php artisan schedule:run --verbose --no-interaction; sleep 60; done"]
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${PLATFORM_DB_DATABASE:-siasmk_platform}
+      DB_USERNAME: ${PLATFORM_DB_USERNAME:-siasmk_platform}
+      DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
+      REDIS_HOST: redis
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
