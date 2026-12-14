@@ -17,8 +17,10 @@ body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradie
 .hero h1 span { color: #80c8ec; }
 .intro { max-width: 610px; color: #a9bbcf; font-size: 16px; line-height: 1.8; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 32px; color: #9bb0c7; font-size: 12px; }
-.hero-meta span:first-child { color: #a6e5cb; }
-.hero-meta i { display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #48d49b; box-shadow: 0 0 12px #48d49b; }
+.health { display: inline-flex; align-items: center; gap: 8px; color: #a9bbcf; }
+.health-online { color: #a6e5cb; }
+.health-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e4b76c; }
+.health-dot-online { background: #48d49b; box-shadow: 0 0 12px #48d49b; }
 .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 20px; }
 .section-heading h2 { margin: 7px 0 0; font-size: 24px; letter-spacing: -.03em; }
 .module-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
