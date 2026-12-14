@@ -36,6 +36,17 @@ class ApiSecurityTest extends TestCase
         $this->getJson('/api/v1/school/finance/reports/balance-sheet')->assertUnauthorized();
     }
 
+    public function test_account_session_endpoints_require_authentication(): void
+    {
+        $this->getJson('/api/v1/auth/sessions')->assertUnauthorized();
+        $this->deleteJson('/api/v1/auth/sessions/1')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/password', [
+            'current_password' => 'old-password',
+            'new_password' => 'New-Strong-Password-123!',
+            'new_password_confirmation' => 'New-Strong-Password-123!',
+        ])->assertUnauthorized();
+    }
+
     public function test_public_school_registration_validates_slug_format(): void
     {
         $this->postJson('/api/v1/public/school-registration-requests', [
