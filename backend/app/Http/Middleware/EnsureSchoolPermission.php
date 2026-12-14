@@ -26,7 +26,7 @@ final class EnsureSchoolPermission
             ->all();
 
         foreach ($permissions as $permission) {
-            if (SchoolPermission::allows($roles, $permission)) {
+            if (SchoolPermission::allowsInTenant($roles, $permission)) {
                 return $next($request);
             }
         }

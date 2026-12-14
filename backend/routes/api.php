@@ -86,6 +86,13 @@ Route::prefix('v1')->group(function (): void {
         ->group(function (): void {
             Route::get('/context', [TenantContextController::class, 'show']);
 
+            Route::middleware(EnsureSchoolRole::class.':school_administrator')
+                ->prefix('access-control')
+                ->group(function (): void {
+                    Route::get('/role-permissions', [SchoolAccessControlController::class, 'index']);
+                    Route::put('/role-permissions/{roleKey}/{permissionKey}', [SchoolAccessControlController::class, 'update']);
+                });
+
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,teacher,homeroom_teacher')
                 ->prefix('learning')
                 ->group(function (): void {

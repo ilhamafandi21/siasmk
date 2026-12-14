@@ -32,3 +32,13 @@ Permissions are additive across a user's active memberships in the same tenant. 
 This is the first enforcement slice, not a complete permission-management product. Most lower-risk CRUD endpoints still rely on their existing role middleware and controller/domain checks. Permission defaults are code-configured; there is not yet a school-specific override table or administration screen. Organizational-unit scopes, delegated support access, break-glass grants, and an auditable permission-change workflow remain future work.
 
 Before production, review the role matrix with school management, accounting, TU and curriculum owners; add integration tests for each protected route; and run tenant-isolation and privilege-escalation security tests.
+
+
+## School-specific permission overrides
+
+Each tenant has its own `role_permission_overrides` table. Only an active `school_administrator` can inspect or change the matrix through:
+
+- `GET /api/v1/school/access-control/role-permissions`
+- `PUT /api/v1/school/access-control/role-permissions/{roleKey}/{permissionKey}` with JSON `{"granted": true|false}`
+
+An override replaces the configured default for that role/permission pair. Grants from another active role remain additive. Every change is written to the platform audit event stream with the tenant ID and actor. The permission catalogue is intentionally code-defined; administrators can only configure known roles and permission keys. This endpoint is API-ready; a dedicated administration UI and automated route-level matrix tests remain outstanding.

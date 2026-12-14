@@ -1,0 +1,96 @@
+<?php
+
+namespace App\\Http\\Controllers\\Api\\School;
+
+use App\\Http\\Controllers\\Controller;
+use App\\Support\\Audit\\PlatformAuditEventWriter;
+use App\\Support\\Tenancy\\TenantContext;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Validation\\Rule;
+use Illuminate\\Validation\\ValidationException;
+
+final class SchoolAccessControlController extends Controller
+{
+    public function index(): JsonResponse
+    {
+        $roles = array_keys(config('school_permissions.roles', []));
+        $catalog = config('school_permissions.catalog', []);
+        $overrides = DB::connection('tenant')->table('role_permission_overrides')
+            ->orderBy('role_key')->orderBy('permission_key')->get()
+            ->keyBy(fn ($row) => $row->role_key.'.'.$row->permission_key);
+
+        $matrix = [];
+        foreach ($roles as $role) {
+            foreach ($catalog as $permission) {
+                $key = $role.'.'.$permission;
+                $override = $overrides->get($key);
+                $defaults = config('school_permissions.roles', [])[$role] ?? [];
+                $defaultGranted = in_array('*', $defaults, true) || in_array($permission, $defaults, true);
+                $matrix[] = [
+                    'role_key' => $role,
+                    'permission_key' => $permission,
+                    'default_granted' => $defaultGranted,
+                    'granted' => $override === null ? $defaultGranted : (bool) $override->is_granted,
+                    'overridden' => $override !== null,
+                ];
+            }
+        }
+
+        return response()->json(['data' => $matrix]);
+    }
+
+    public function update(
+        Request $request,
+        string $roleKey,
+        string $permissionKey,
+        PlatformAuditEventWriter $audit,
+        TenantContext $context
+    ): JsonResponse {
+        $roles = array_keys(config('school_permissions.roles', []));
+        $catalog = config('school_permissions.catalog', []);
+
+        if (! in_array($roleKey, $roles, true)) {
+            throw ValidationException::withMessages(['role_key' => ['Role tidak dikenal.']]);
+        }
+
+        if (! in_array($permissionKey, $catalog, true)) {
+            throw ValidationException::withMessages(['permission_key' => ['Permission tidak dikenal.']]);
+        }
+
+        $data = $request->validate([
+            'granted' => ['required', 'boolean'],
+        ]);
+
+        $now = now();
+        DB::connection('tenant')->table('role_permission_overrides')->updateOrInsert(
+            ['role_key' => $roleKey, 'permission_key' => $permissionKey],
+            [
+                'is_granted' => $data['granted'],
+                'updated_by' => $request->user()->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]
+        );
+
+        $audit->record(
+            'school.access_control.permission_updated',
+            $request->user()->id,
+            $context->id(),
+            'role_permission_overrides',
+            $roleKey.'.'.$permissionKey,
+            ['granted' => (bool) $data['granted']],
+            $request
+        );
+
+        return response()->json([
+            'message' => 'Permission role berhasil diperbarui.',
+            'data' => [
+                'role_key' => $roleKey,
+                'permission_key' => $permissionKey,
+                'granted' => (bool) $data['granted'],
+            ],
+        ]);
+    }
+}
