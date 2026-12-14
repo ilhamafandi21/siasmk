@@ -43,6 +43,7 @@ final class AuthController extends Controller
                 'name' => $user->name,
                 'username' => $user->username,
                 'email' => $user->email,
+                'platform_roles' => $user->platformRoles()->where('status', 'active')->pluck('role_key')->values(),
                 'memberships' => $user->tenantMemberships()
                     ->where('status', 'active')
                     ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
@@ -74,6 +75,18 @@ final class AuthController extends Controller
             'name' => $user->name,
             'username' => $user->username,
             'email' => $user->email,
+            'platform_roles' => $user->platformRoles()->where('status', 'active')->pluck('role_key')->values(),
+            'memberships' => $user->tenantMemberships()
+                ->where('status', 'active')
+                ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
+                ->with('tenant:id,name,slug,status')
+                ->get()
+                ->map(fn ($membership) => [
+                    'tenant_id' => $membership->tenant_id,
+                    'school' => $membership->tenant?->name,
+                    'slug' => $membership->tenant?->slug,
+                    'role' => $membership->role_key,
+                ]),
         ]);
     }
 }

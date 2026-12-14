@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { api, ApiError } from './api';
 
 type Membership = { tenant_id: number; school: string; slug: string; role: string };
-type User = { id: number; name: string; username: string; email: string; memberships: Membership[] };
+type User = { id: number; name: string; username: string; email: string; memberships: Membership[]; platform_roles?: string[] };
 type Row = Record<string, unknown>;
 type Page<T> = { data: T[]; current_page?: number; last_page?: number; total?: number };
 type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning' | 'studentLearning';
@@ -69,6 +69,7 @@ function App() {
   const [search, setSearch] = useState('');
   const [qrToken, setQrToken] = useState('');
 
+  const isPlatformAdmin = user?.platform_roles?.some((role) => ['platform_super_admin', 'platform_admin'].includes(role)) ?? false;
   const activeMembership = useMemo(() => user?.memberships.find((item) => item.slug === tenantSlug), [user, tenantSlug]);
   const roles = useMemo(() => user?.memberships.filter((item) => item.slug === tenantSlug).map((item) => item.role) ?? [], [user, tenantSlug]);
 
@@ -142,7 +143,7 @@ function App() {
       setUser(result.user);
       sessionStorage.setItem('siasmk_token', result.access_token);
       sessionStorage.setItem('siasmk_user', JSON.stringify(result.user));
-      if (result.user.memberships.length === 1) {
+      if (!result.user.platform_roles?.some((role) => ['platform_super_admin', 'platform_admin'].includes(role)) && result.user.memberships.length === 1) {
         const slug = result.user.memberships[0].slug;
         setTenantSlug(slug);
         sessionStorage.setItem('siasmk_tenant', slug);
@@ -229,6 +230,7 @@ function App() {
   }
 
   if (!tenantSlug || !activeMembership) {
+    if (isPlatformAdmin) return <PlatformConsole token={token} memberships={user.memberships} onOpenSchool={chooseTenant} onLogout={logout} />;
     return <main className="auth-shell"><section className="auth-panel">
       <div className="brand"><span className="brand-mark">S</span><span>SIASMK</span></div>
       <h1>Pilih sekolah</h1><p className="muted">Pilih sekolah yang sudah terhubung atau klaim undangan portal dari sekolah.</p>
@@ -253,7 +255,7 @@ function App() {
     </aside>
 
     <main className="workspace">
-      <header className="workspace-header"><div><p className="eyebrow">SISTEM INFORMASI AKADEMIK & MANAJEMEN SMK</p><h1>{navigation.find((item) => item.id === tab)?.label ?? 'Ringkasan'}</h1></div><div className="user-chip"><span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></header>
+      <header className="workspace-header"><div><p className="eyebrow">SISTEM INFORMASI AKADEMIK & MANAJEMEN SMK</p><h1>{navigation.find((item) => item.id === tab)?.label ?? 'Ringkasan'}</h1></div><div className="user-chip">{isPlatformAdmin && <button className="secondary-button" onClick={() => { setTenantSlug(''); sessionStorage.removeItem('siasmk_tenant'); }}>Platform</button>}<span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
 
       {tab === 'overview' && <section className="welcome-card"><p className="eyebrow">SELAMAT DATANG</p><h2>{user.name}</h2><p>Anda sedang mengakses <strong>{activeMembership.school}</strong>. Data operasional sekolah dipisahkan pada database khusus sekolah ini.</p><div className="overview-stats"><div><small>Peran aktif</small><strong>{roles.map((role) => roleLabels[role] ?? role).join(', ')}</strong></div><div><small>Status API</small><strong>{health === 'online' ? 'Terhubung' : 'Memeriksa'}</strong></div><div><small>Isolasi data</small><strong>Database per sekolah</strong></div></div></section>}
@@ -328,6 +330,57 @@ function App() {
 type StudentQuestion = { id: number; question_type: string; display_order: number; snapshot_prompt: string; snapshot_options: string | { option_key: string; option_text: string }[]; points: number };
 type StudentAttempt = { id: number; expires_at: string; status: string };
 
+
+
+type PlatformRegistration = { id: number; school_name: string; slug: string; contact_name: string; contact_email: string; contact_phone: string | null; notes: string | null; status: string; created_at: string };
+
+function PlatformConsole({ token, memberships, onOpenSchool, onLogout }: {
+  token: string | null; memberships: Membership[]; onOpenSchool: (slug: string) => void; onLogout: () => void;
+}) {
+  const [rows, setRows] = useState<PlatformRegistration[]>([]);
+  const [filter, setFilter] = useState('pending');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const reload = useCallback(async () => {
+    if (!token) return;
+    setBusy(true);
+    try {
+      const result = await api<{ data: PlatformRegistration[] }>('/platform/tenant-registration-requests?status=' + filter, { token });
+      setRows(result.data);
+    } catch (error) { setNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }, [token, filter]);
+
+  useEffect(() => { void reload(); }, [reload]);
+
+  async function review(id: number, decision: 'approve' | 'reject') {
+    if (!token) return;
+    const reason = decision === 'reject' ? window.prompt('Alasan penolakan:') : undefined;
+    if (decision === 'reject' && !reason?.trim()) return;
+    setBusy(true);
+    try {
+      await api('/platform/tenant-registration-requests/' + id + '/review', { method: 'POST', token, body: { decision, rejection_reason: reason } });
+      setNotice('Permohonan berhasil diperbarui.');
+      await reload();
+    } catch (error) { setNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  return <main className="auth-shell"><section className="auth-panel platform-panel">
+    <div className="brand"><span className="brand-mark">S</span><span>SIASMK · PLATFORM</span></div>
+    <h1>Administrasi platform</h1>
+    <p className="muted">Tinjau permohonan sekolah. Persetujuan tidak langsung membuat database; provisioning tetap dijalankan dari operator CLI.</p>
+    {memberships.map((membership) => <button className="school-choice" key={membership.slug} onClick={() => onOpenSchool(membership.slug)}><span><strong>{membership.school}</strong><small>{roleLabels[membership.role] ?? membership.role}</small></span><span>Buka sekolah →</span></button>)}
+    <div className="panel-toolbar"><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="pending">Menunggu</option><option value="approved">Disetujui</option><option value="rejected">Ditolak</option><option value="provisioned">Sudah diprovisioning</option></select><button className="secondary-button" onClick={() => void reload()}>Muat ulang</button></div>
+    {notice && <p className="notice">{notice}</p>}
+    <div className="table-wrap"><table><thead><tr><th>Sekolah</th><th>Kontak</th><th>Status</th><th>Permohonan</th><th>Aksi</th></tr></thead><tbody>
+      {rows.map((row) => <tr key={row.id}><td><strong>{row.school_name}</strong><small>{row.slug}</small></td><td>{row.contact_name}<small>{row.contact_email}</small><small>{row.contact_phone ?? ''}</small></td><td>{row.status}</td><td>{new Date(row.created_at).toLocaleString('id-ID')}<small>{row.notes ?? ''}</small></td><td>{row.status === 'pending' ? <><button className="small-button" disabled={busy} onClick={() => void review(row.id, 'approve')}>Setujui</button><button className="small-button" disabled={busy} onClick={() => void review(row.id, 'reject')}>Tolak</button></> : row.status === 'approved' ? <code>docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-provision "{row.school_name}" {row.slug} --registration-request={row.id}</code> : row.status}</td></tr>)}
+      {!rows.length && <tr><td colSpan={5}>{busy ? 'Memuat…' : 'Tidak ada permohonan pada status ini.'}</td></tr>}
+    </tbody></table></div>
+    <button className="secondary-button" onClick={onLogout}>Keluar</button>
+  </section></main>;
+}
 
 function SchoolRegistrationForm({ onNotice }: { onNotice: (message: string) => void }) {
   const [schoolName, setSchoolName] = useState('');
