@@ -1,0 +1,57 @@
+name: SIASMK CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_pgsql, zip
+          coverage: none
+      - name: Install backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist
+      - name: Validate Composer manifest
+        working-directory: backend
+        run: composer validate --no-check-publish
+      - name: Run backend tests
+        working-directory: backend
+        run: composer test
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Typecheck and build
+        working-directory: frontend
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config -q
+      - name: Build API image
+        run: docker build -t siasmk-api:ci ./backend
+      - name: Build frontend image
+        run: docker build -t siasmk-web:ci ./frontend
+      - name: Build Nginx image
+        run: docker build -t siasmk-nginx:ci ./infra/nginx
