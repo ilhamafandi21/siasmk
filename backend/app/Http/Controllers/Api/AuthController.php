@@ -45,6 +45,7 @@ final class AuthController extends Controller
                 'email' => $user->email,
                 'memberships' => $user->tenantMemberships()
                     ->where('status', 'active')
+                    ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
                     ->with('tenant:id,name,slug,status')
                     ->get()
                     ->map(fn ($membership) => [
