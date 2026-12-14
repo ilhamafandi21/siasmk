@@ -26,4 +26,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(TenantMembership::class);
     }
+
+    public function platformRoles(): HasMany
+    {
+        return $this->hasMany(PlatformUserRole::class);
+    }
 }
