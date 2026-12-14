@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\School\AcademicResourceController;
 use App\Http\Controllers\Api\TenantContextController;
-use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\EnsurePlatformRole;
+use App\Http\Middleware\EnsureSchoolRole;
+use App\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -27,4 +29,26 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware(ResolveTenant::class);
         });
     });
+
+    Route::prefix('school')
+        ->middleware(['auth:sanctum', ResolveTenant::class])
+        ->group(function (): void {
+            Route::get('/context', [TenantContextController::class, 'show']);
+
+            Route::prefix('academic')
+                ->middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,teacher,homeroom_teacher,school_treasurer,school_tu')
+                ->group(function (): void {
+                    Route::get('/{resource}', [AcademicResourceController::class, 'index']);
+                    Route::get('/{resource}/{id}', [AcademicResourceController::class, 'show'])->whereNumber('id');
+                });
+
+            Route::prefix('academic')
+                ->middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum')
+                ->group(function (): void {
+                    Route::post('/{resource}', [AcademicResourceController::class, 'store']);
+                    Route::put('/{resource}/{id}', [AcademicResourceController::class, 'update'])->whereNumber('id');
+                    Route::patch('/{resource}/{id}', [AcademicResourceController::class, 'update'])->whereNumber('id');
+                    Route::delete('/{resource}/{id}', [AcademicResourceController::class, 'destroy'])->whereNumber('id');
+                });
+        });
 });
