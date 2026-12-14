@@ -50,6 +50,12 @@ class ApiSecurityTest extends TestCase
         $this->postJson('/api/v1/auth/mfa/disable', ['current_password' => 'x', 'code' => '123456'])->assertUnauthorized();
     }
 
+    public function test_password_recovery_endpoints_are_public_but_rate_limited_routes_validate_payloads(): void
+    {
+        $this->postJson('/api/v1/auth/password/forgot', [])->assertUnprocessable()->assertJsonValidationErrors(['email']);
+        $this->postJson('/api/v1/auth/password/reset', [])->assertUnprocessable()->assertJsonValidationErrors(['email', 'token', 'password']);
+    }
+
     public function test_public_school_registration_validates_slug_format(): void
     {
         $this->postJson('/api/v1/public/school-registration-requests', [

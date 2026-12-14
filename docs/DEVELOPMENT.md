@@ -94,7 +94,9 @@ docker compose exec api php artisan siasmk:tenant-migrate --tenant=1
 
 ## Authentication API
 
-- `POST /api/v1/auth/login` with `identifier` (username or email), `password`, optional `device_name`.
+- `POST /api/v1/auth/login` with `identifier` (username or email), `password`, optional `device_name`, and `mfa_code` when MFA is enabled.
+- `POST /api/v1/auth/password/forgot` with `email`; `POST /api/v1/auth/password/reset` with `email`, emailed `token`, `password`, and `password_confirmation`. The token expires after 60 minutes and successful reset revokes all sessions.
+- Configure `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, and `MAIL_FROM_ADDRESS` in the root `.env` for real email delivery. Local development can use `MAIL_MAILER=log` to inspect messages in API logs; do not use the log mailer in production.
 - `GET /api/v1/auth/me` with a Bearer token.
 - `POST /api/v1/auth/logout` with a Bearer token.
 - `GET /api/v1/auth/school/context` with a Bearer token and `X-Tenant-Slug`; the slug is only a selector and an active membership is always verified in the platform database.
@@ -125,7 +127,7 @@ The PostgreSQL init script runs only when the data volume is empty. If you chang
 - The tenant resolver is middleware for tenant-scoped routes; routes must explicitly apply authentication and tenant resolution.
 - Tenant provisioning uses a separate one-shot CLI container with PostgreSQL bootstrap credentials. Do not inject those credentials into the API, queue worker or scheduler containers.
 - Schools can submit a public registration request. Platform administrators approve/reject requests; actual database provisioning and initial administrator creation remain trusted CLI operations. Contact details are not treated as verified until an operator completes the school's onboarding checks.
-- Production still needs managed secret storage, TLS, backup/PITR, restore drills, MFA, security monitoring, and a reviewed tenant provisioning workflow.
+- Production still needs managed secret storage, TLS, backup/PITR, restore drills, MFA enforcement policy, verified SMTP delivery, security monitoring, and a reviewed tenant provisioning workflow.
 
 ## Current state
 

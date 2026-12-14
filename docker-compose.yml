@@ -52,6 +52,14 @@ services:
       DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-local-only-change-me}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.test}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-SIASMK}
     expose:
       - "8000"
     depends_on:
