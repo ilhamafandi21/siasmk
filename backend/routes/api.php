@@ -185,8 +185,11 @@ Route::prefix('v1')->group(function (): void {
                 ->group(function (): void {
                     Route::get('/accounts', [FinanceController::class, 'accounts']);
                     Route::get('/reports/trial-balance', [FinanceController::class, 'trialBalance']);
+                    ->middleware(EnsureSchoolPermission::class.':finance.reports.view')
                     Route::get('/reports/income-statement', [FinanceController::class, 'incomeStatement']);
+                    ->middleware(EnsureSchoolPermission::class.':finance.reports.view')
                     Route::get('/reports/balance-sheet', [FinanceController::class, 'balanceSheet']);
+                    ->middleware(EnsureSchoolPermission::class.':finance.reports.view')
                     Route::post('/accounts', [FinanceController::class, 'createAccount']);
                     Route::get('/fiscal-periods', [FinanceController::class, 'fiscalPeriods']);
                     Route::post('/fiscal-periods', [FinanceController::class, 'createFiscalPeriod']);

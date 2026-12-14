@@ -33,6 +33,7 @@ return [
             'finance.journals.post',
             'finance.payments.record',
             'finance.periods.close',
+            'hr.payroll.mark_paid',
         ],
         'school_tu' => ['inventory.procurement.review'],
         'vice_principal_curriculum' => [
