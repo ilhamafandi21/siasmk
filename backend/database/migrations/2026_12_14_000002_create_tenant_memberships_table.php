@@ -10,7 +10,7 @@ return new class extends Migration {
         Schema::connection('pgsql')->create('tenant_memberships', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->unsignedBigInteger('user_id')->index();
             $table->string('role_key', 80);
             $table->string('status', 24)->default('active')->index();
             $table->timestampsTz();
