@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\School;
 use App\Http\Controllers\Controller;
 use App\Support\Audit\PlatformAuditEventWriter;
 use App\Support\Tenancy\TenantContext;
+use App\Support\School\StaffAuthorization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +56,7 @@ final class AssessmentController extends Controller
         return response()->json($query->paginate(min(max((int) $request->query('per_page', 20), 1), 100)));
     }
 
-    public function createAssessment(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createAssessment(Request $request, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
         $data = $request->validate([
             'academic_class_id' => ['required', 'integer', 'exists:tenant.academic_classes,id'],
@@ -67,6 +68,10 @@ final class AssessmentController extends Controller
             'assessment_date' => ['nullable', 'date'],
             'maximum_score' => ['sometimes', 'numeric', 'gt:0', 'max:100000'],
         ]);
+
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            $staffAuthorization->assertCanTeach($request, (int) $data['academic_class_id'], (int) $data['subject_id']);
+        }
 
         $id = DB::connection('tenant')->table('assessments')->insertGetId($data + [
             'maximum_score' => $data['maximum_score'] ?? 100,
@@ -80,8 +85,14 @@ final class AssessmentController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('assessments')->where('id', $id)->first()], 201);
     }
 
-    public function publishAssessment(Request $request, int $id, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function publishAssessment(Request $request, int $id, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
+        $assessment = DB::connection('tenant')->table('assessments')->where('id', $id)->first();
+        abort_if(!$assessment || $assessment->status !== 'draft', 404, 'Draft assessment not found.');
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            abort_unless((int) $assessment->created_by === (int) $request->user()->id, 403, 'Only the assessment creator may publish it.');
+        }
+
         $updated = DB::connection('tenant')->table('assessments')->where('id', $id)->where('status', 'draft')->update([
             'status' => 'published',
             'updated_at' => now(),
@@ -92,7 +103,7 @@ final class AssessmentController extends Controller
         return response()->json(['message' => 'Assessment published.']);
     }
 
-    public function recordScore(Request $request, int $assessmentId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function recordScore(Request $request, int $assessmentId, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -102,6 +113,9 @@ final class AssessmentController extends Controller
 
         $assessment = DB::connection('tenant')->table('assessments')->where('id', $assessmentId)->first();
         abort_if(!$assessment || $assessment->status !== 'published', 404, 'Published assessment not found.');
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            $staffAuthorization->assertCanTeach($request, (int) $assessment->academic_class_id, (int) $assessment->subject_id);
+        }
         abort_if((float) $data['score'] > (float) $assessment->maximum_score, 422, 'Score exceeds the assessment maximum.');
 
         $enrolled = DB::connection('tenant')->table('student_enrollments')
@@ -145,7 +159,7 @@ final class AssessmentController extends Controller
         return response()->json(['message' => 'Grades locked.', 'locked_count' => $count]);
     }
 
-    public function requestGradeChange(Request $request, int $scoreId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function requestGradeChange(Request $request, int $scoreId, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
         $data = $request->validate([
             'requested_score' => ['required', 'numeric', 'min:0'],
@@ -154,6 +168,9 @@ final class AssessmentController extends Controller
 
         $score = DB::connection('tenant')->table('assessment_scores')->where('id', $scoreId)->first();
         abort_if(!$score || $score->status !== 'locked', 404, 'Locked grade not found.');
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            abort_unless((int) $score->graded_by === (int) $request->user()->id, 403, 'Only the grading teacher may request a grade change.');
+        }
 
         $assessment = DB::connection('tenant')->table('assessments')->where('id', $score->assessment_id)->first();
         abort_if((float) $data['requested_score'] > (float) $assessment->maximum_score, 422, 'Requested score exceeds maximum.');

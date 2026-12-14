@@ -104,6 +104,12 @@ final class ScheduleController extends Controller
 
     private function assertNoConflict(array $data, ?int $ignoreId = null): void
     {
+        $classMatchesYear = DB::connection('tenant')->table('academic_classes')
+            ->where('id', $data['academic_class_id'])
+            ->where('academic_year_id', $data['academic_year_id'])
+            ->exists();
+        abort_unless($classMatchesYear, 422, 'Class does not belong to the selected academic year.');
+
         $query = DB::connection('tenant')->table('timetable_entries')
             ->where('academic_year_id', $data['academic_year_id'])
             ->where('day_of_week', $data['day_of_week'])

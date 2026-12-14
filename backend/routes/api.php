@@ -11,6 +11,10 @@ use App\Http\Controllers\Api\School\PeopleController;
 use App\Http\Controllers\Api\School\PortalAccessController;
 use App\Http\Controllers\Api\School\ScheduleController;
 use App\Http\Controllers\Api\School\StudentPortalController;
+use App\Http\Controllers\Api\School\StudentLifecycleController;
+use App\Http\Controllers\Api\School\SchoolProfileController;
+use App\Http\Controllers\Api\School\CurriculumController;
+use App\Http\Controllers\Api\School\StaffAssignmentController;
 use App\Http\Controllers\Api\TenantContextController;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureSchoolRole;
@@ -46,6 +50,24 @@ Route::prefix('v1')->group(function (): void {
         ->group(function (): void {
             Route::get('/context', [TenantContextController::class, 'show']);
 
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal')
+                ->group(function (): void {
+                    Route::get('/profile', [SchoolProfileController::class, 'show']);
+                    Route::put('/profile', [SchoolProfileController::class, 'update']);
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum')
+                ->prefix('curriculum')
+                ->group(function (): void {
+                    Route::get('/', [CurriculumController::class, 'index']);
+                    Route::post('/', [CurriculumController::class, 'create']);
+                    Route::post('/{id}/submit', [CurriculumController::class, 'submit'])->whereNumber('id');
+                    Route::post('/{id}/review', [CurriculumController::class, 'review'])->whereNumber('id');
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':principal')
+                ->post('/curriculum/{id}/activate', [CurriculumController::class, 'activate'])->whereNumber('id');
+
             Route::middleware(EnsureSchoolRole::class.':student')
                 ->prefix('student-portal')
                 ->group(function (): void {
@@ -77,6 +99,7 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/assessments', [AssessmentController::class, 'assessments']);
                     Route::get('/assessment-components', [AssessmentController::class, 'components']);
                     Route::get('/schedule', [ScheduleController::class, 'index']);
+                    Route::get('/staff-assignments', [StaffAssignmentController::class, 'index']);
                 });
 
             Route::middleware(EnsureSchoolRole::class.':student')
@@ -110,6 +133,8 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
                 ->group(function (): void {
                     Route::get('/students', [PeopleController::class, 'students']);
+                    Route::get('/student-transfers', [StudentLifecycleController::class, 'transfers']);
+                    Route::get('/graduation-records', [StudentLifecycleController::class, 'graduationRecords']);
                     Route::get('/students/{id}', [PeopleController::class, 'showStudent'])->whereNumber('id');
                     Route::get('/staff', [PeopleController::class, 'staff']);
                     Route::get('/admission/periods', [AdmissionController::class, 'periods']);
@@ -117,22 +142,30 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/absence-requests', [AbsenceRequestController::class, 'index']);
                 });
 
-            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu,homeroom_teacher')
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,school_tu,homeroom_teacher')
                 ->group(function (): void {
                     Route::post('/students', [PeopleController::class, 'createStudent']);
                     Route::patch('/students/{id}', [PeopleController::class, 'updateStudent'])->whereNumber('id');
                     Route::post('/students/{id}/enrollments', [PeopleController::class, 'enrollStudent'])->whereNumber('id');
                     Route::post('/students/{id}/guardians', [PeopleController::class, 'linkGuardian'])->whereNumber('id');
+                    Route::post('/students/{studentId}/promotion-cases', [StudentLifecycleController::class, 'createPromotion'])->whereNumber('studentId');
+                    Route::post('/promotion-cases/{caseId}/review', [StudentLifecycleController::class, 'reviewPromotion'])->whereNumber('caseId');
                 });
 
-            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,school_tu')
                 ->group(function (): void {
                     Route::post('/staff', [PeopleController::class, 'createStaff']);
+                    Route::post('/student-transfers', [StudentLifecycleController::class, 'createTransfer']);
+                    Route::post('/student-transfers/{transferId}/review', [StudentLifecycleController::class, 'reviewTransfer'])->whereNumber('transferId');
+                    Route::post('/graduation-records', [StudentLifecycleController::class, 'createGraduationRecord']);
+                    Route::post('/graduation-records/{recordId}/approve', [StudentLifecycleController::class, 'approveGraduation'])->whereNumber('recordId');
                     Route::post('/admission/periods', [AdmissionController::class, 'createPeriod']);
                     Route::patch('/admission/periods/{periodId}/status', [AdmissionController::class, 'setPeriodStatus'])->whereNumber('periodId');
                     Route::post('/admission/applications', [AdmissionController::class, 'createApplication']);
                     Route::post('/admission/applications/{applicationId}/review', [AdmissionController::class, 'reviewApplication'])->whereNumber('applicationId');
                     Route::post('/portal/invitations', [PortalAccessController::class, 'invite']);
+                    Route::post('/staff-assignments', [StaffAssignmentController::class, 'create']);
+                    Route::delete('/staff-assignments/{id}', [StaffAssignmentController::class, 'deactivate'])->whereNumber('id');
                     Route::post('/absence-requests/{requestId}/review', [AbsenceRequestController::class, 'review'])->whereNumber('requestId');
                 });
 

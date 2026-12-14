@@ -2,7 +2,7 @@
 
 SIASMK is a modular monolith for Indonesian vocational schools, designed for multi-school operation with database-per-tenant isolation.
 
-> **Development status:** foundation phase. This repository is being built incrementally. Do not treat it as production-ready until the release checklist and automated tests pass.
+> **Development status:** active implementation. The repository currently includes the multi-tenant runtime, school academic master data, student lifecycle, admissions, scheduling, attendance, assessments, and verified student/guardian portals. Finance, HR/payroll, assets, TU, library, external integrations, and production hardening remain incomplete. Do not use production school data yet.
 
 ## Architecture
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\School;
 use App\Http\Controllers\Controller;
 use App\Support\Audit\PlatformAuditEventWriter;
 use App\Support\Tenancy\TenantContext;
+use App\Support\School\StaffAuthorization;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ final class AttendanceController extends Controller
         return response()->json($query->paginate(min(max((int) $request->query('per_page', 20), 1), 100)));
     }
 
-    public function createSession(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function createSession(Request $request, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
         $data = $request->validate([
             'academic_class_id' => ['required', 'integer', 'exists:tenant.academic_classes,id'],
@@ -42,6 +43,10 @@ final class AttendanceController extends Controller
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'allowed_radius_meters' => ['nullable', 'integer', 'min:10', 'max:2000'],
         ]);
+
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            $data['teacher_staff_id'] = $staffAuthorization->assertCanTeach($request, (int) $data['academic_class_id'], isset($data['subject_id']) ? (int) $data['subject_id'] : null);
+        }
 
         if (($data['latitude'] ?? null) !== null xor ($data['longitude'] ?? null) !== null) {
             throw ValidationException::withMessages(['location' => ['Latitude dan longitude harus dikirim bersama.']]);
@@ -60,11 +65,14 @@ final class AttendanceController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('attendance_sessions')->where('id', $id)->first()], 201);
     }
 
-    public function issueQr(Request $request, int $sessionId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function issueQr(Request $request, int $sessionId, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
         $session = DB::connection('tenant')->table('attendance_sessions')->where('id', $sessionId)->first();
         abort_if(!$session, 404, 'Attendance session not found.');
         abort_if($session->status !== 'open', 409, 'Attendance session is closed.');
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            $staffAuthorization->assertCanTeach($request, (int) $session->academic_class_id, $session->subject_id ? (int) $session->subject_id : null);
+        }
 
         $data = $request->validate(['ttl_seconds' => ['sometimes', 'integer', 'min:15', 'max:300']]);
         $token = Str::random(48);
@@ -141,7 +149,7 @@ final class AttendanceController extends Controller
         return response()->json(['message' => 'Presensi berhasil dicatat.', 'data' => ['id' => $id, 'status' => 'present']], 201);
     }
 
-    public function markManual(Request $request, int $sessionId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function markManual(Request $request, int $sessionId, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
         $data = $request->validate([
             'student_id' => ['required', 'integer', 'exists:tenant.students,id'],
@@ -151,6 +159,9 @@ final class AttendanceController extends Controller
 
         $session = DB::connection('tenant')->table('attendance_sessions')->where('id', $sessionId)->first();
         abort_if(!$session || $session->status !== 'open', 404, 'Open attendance session not found.');
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            $staffAuthorization->assertCanTeach($request, (int) $session->academic_class_id, $session->subject_id ? (int) $session->subject_id : null);
+        }
 
         $enrolled = DB::connection('tenant')->table('student_enrollments')
             ->where('student_id', $data['student_id'])
@@ -170,8 +181,14 @@ final class AttendanceController extends Controller
         return response()->json(['data' => $record]);
     }
 
-    public function closeSession(Request $request, int $sessionId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
+    public function closeSession(Request $request, int $sessionId, PlatformAuditEventWriter $audit, TenantContext $context, StaffAuthorization $staffAuthorization): JsonResponse
     {
+        $session = DB::connection('tenant')->table('attendance_sessions')->where('id', $sessionId)->first();
+        abort_if(!$session, 404, 'Attendance session not found.');
+        if (!$staffAuthorization->isSchoolAdministrator($request, $context->id())) {
+            $staffAuthorization->assertCanTeach($request, (int) $session->academic_class_id, $session->subject_id ? (int) $session->subject_id : null);
+        }
+
         $updated = DB::connection('tenant')->table('attendance_sessions')->where('id', $sessionId)->where('status', 'open')->update([
             'status' => 'closed',
             'qr_token_hash' => null,
