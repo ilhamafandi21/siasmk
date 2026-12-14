@@ -21,7 +21,7 @@ final class ProvisionTenant extends Command
         $name = (string) $this->argument('name');
         $slug = strtolower((string) $this->argument('slug'));
 
-        if (mb_strlen($name) > 180 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
+        if (trim($name) === '' || mb_strlen($name) > 180 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
             $this->error('Invalid tenant name or slug. Slug must use lowercase letters, numbers, and single hyphens.');
             return self::FAILURE;
         }
@@ -49,24 +49,28 @@ final class ProvisionTenant extends Command
             $pdo->exec('CREATE DATABASE "'.$database.'" OWNER "'.$username.'"');
             $databaseCreated = true;
 
-            $tenant = Tenant::create([
-                'name' => $name,
-                'slug' => $slug,
-                'status' => 'active',
-                'database_host' => env('TENANT_DB_HOST', 'postgres'),
-                'database_port' => (int) env('TENANT_DB_PORT', 5432),
-                'database_name' => $database,
-                'database_username' => $username,
-                'database_password_encrypted' => Crypt::encryptString($password),
-            ]);
+            $tenant = DB::connection('pgsql')->transaction(function () use ($name, $slug, $database, $username, $password, $audit): Tenant {
+                $tenant = Tenant::create([
+                    'name' => $name,
+                    'slug' => $slug,
+                    'status' => 'active',
+                    'database_host' => env('TENANT_DB_HOST', 'postgres'),
+                    'database_port' => (int) env('TENANT_DB_PORT', 5432),
+                    'database_name' => $database,
+                    'database_username' => $username,
+                    'database_password_encrypted' => Crypt::encryptString($password),
+                ]);
 
-            $audit->record(
-                eventKey: 'tenant.provisioned',
-                tenantId: $tenant->id,
-                subjectType: Tenant::class,
-                subjectId: (string) $tenant->id,
-                metadata: ['database' => $database, 'database_role' => $username],
-            );
+                $audit->record(
+                    eventKey: 'tenant.provisioned',
+                    tenantId: $tenant->id,
+                    subjectType: Tenant::class,
+                    subjectId: (string) $tenant->id,
+                    metadata: ['database' => $database, 'database_role' => $username],
+                );
+
+                return $tenant;
+            });
 
             $this->info("Tenant created: {$tenant->name} ({$tenant->slug})");
             $this->line("Tenant registry ID: {$tenant->id}");
