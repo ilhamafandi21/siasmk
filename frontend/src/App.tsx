@@ -6,7 +6,7 @@ type Membership = { tenant_id: number; school: string; slug: string; role: strin
 type User = { id: number; name: string; username: string; email: string; memberships: Membership[] };
 type Row = Record<string, unknown>;
 type Page<T> = { data: T[]; current_page?: number; last_page?: number; total?: number };
-type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik';
+type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning';
 
 const academicResources = [
   ['academic-years', 'Tahun Ajaran'], ['semesters', 'Semester'], ['study-programs', 'Program Keahlian'],
@@ -41,6 +41,7 @@ const navigation: { id: Tab; label: string; roles?: string[] }[] = [
   { id: 'privacy', label: 'Privasi & Keamanan', roles: ['school_administrator', 'principal'] },
   { id: 'integrations', label: 'Integrasi WhatsApp', roles: ['school_administrator', 'principal', 'school_tu'] },
   { id: 'dapodik', label: 'Dapodik', roles: ['school_administrator', 'principal', 'school_tu'] },
+  { id: 'learning', label: 'Pembelajaran & Vokasi', roles: ['school_administrator', 'principal', 'vice_principal_curriculum', 'teacher', 'homeroom_teacher'] },
 ];
 
 function errorMessage(error: unknown): string {
@@ -97,6 +98,15 @@ function App() {
       if (tab === 'privacy') path = resource === 'incidents' ? '/school/privacy/security-incidents' : resource === 'requests' ? '/school/privacy/data-subject-requests' : '/school/privacy/consents';
       if (tab === 'integrations') path = '/school/integrations/whatsapp/outbox';
       if (tab === 'dapodik') path = '/school/dapodik/jobs';
+      if (tab === 'learning') {
+        const paths: Record<string, string> = {
+          assignments: '/school/learning/assignments', exams: '/school/learning/exams',
+          'question-banks': '/school/learning/question-banks', pkl: '/school/pkl/placements',
+          ukk: '/school/ukk-assessments', portfolio: '/school/portfolio/items',
+          certifications: '/school/certifications',
+        };
+        path = paths[resource] ?? paths.assignments;
+      }
       if (!path) { setRows([]); setBusy(false); return; }
       const result = await api<Page<Row> | { data: Row[] } | Row>(path + (search ? `?search=${encodeURIComponent(search)}` : ''), { token, tenantSlug });
       if ('data' in result && Array.isArray(result.data)) setRows(result.data);
@@ -115,7 +125,7 @@ function App() {
     const defaults: Partial<Record<Tab, string>> = {
       academic: 'academic-years', finance: 'accounts', hr: 'contracts',
       assets: 'assets', office: 'correspondence', library: 'books',
-      privacy: 'consents', integrations: 'outbox', dapodik: 'jobs',
+      privacy: 'consents', integrations: 'outbox', dapodik: 'jobs', learning: 'assignments',
     };
     if (defaults[tab]) setResource(defaults[tab]!);
   }, [tab]);
@@ -277,6 +287,30 @@ function App() {
 
       {tab === 'integrations' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang outbox</button></div><DataTable rows={rows} busy={busy} /><SimpleForm title="Konfigurasi WhatsApp Cloud API" fields={['phone_number_id|Phone Number ID','access_token|Access Token','app_secret|Meta App Secret','verify_token|Webhook Verify Token','api_version|Graph API version (contoh v23.0)']} onSubmit={(body) => void submitJson('/school/integrations/whatsapp/config', body, 'PUT')} busy={busy} /><p className="muted">Setelah konfigurasi, verifikasi koneksi dan buat template yang sudah disetujui di Meta Business Manager. Pengiriman mensyaratkan persetujuan WhatsApp aktif.</p></section>}
 
+      {tab === 'learning' && <section className="data-panel">
+        <div className="panel-toolbar">
+          <select value={resource} onChange={(e) => setResource(e.target.value)}>
+            <option value="assignments">Tugas</option><option value="exams">Ujian</option>
+            <option value="question-banks">Bank Soal</option><option value="pkl">Praktik Kerja Lapangan</option>
+            <option value="ukk">UKK</option><option value="portfolio">Portofolio Siswa</option>
+            <option value="certifications">Sertifikasi</option>
+          </select>
+          <button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button>
+        </div>
+        <DataTable rows={rows} busy={busy} actions={(row) => <>
+          {resource === 'assignments' && row.status === 'draft' && <button className="small-button" onClick={() => void submitJson('/school/learning/assignments/' + Number(row.id) + '/publish', {})}>Terbitkan</button>}
+          {resource === 'exams' && row.status === 'draft' && <button className="small-button" onClick={() => void submitJson('/school/learning/exams/' + Number(row.id) + '/publish', {})}>Terbitkan</button>}
+          {resource === 'portfolio' && row.review_status === 'pending' && <><button className="small-button" onClick={() => void submitJson('/school/portfolio/items/' + Number(row.id) + '/review', { decision: 'approved' })}>Setujui</button><button className="small-button" onClick={() => void submitJson('/school/portfolio/items/' + Number(row.id) + '/review', { decision: 'rejected' })}>Tolak</button></>}
+        </>} />
+        {resource === 'assignments' && <SimpleForm title="Buat tugas" fields={['academic_class_id|ID kelas|number','subject_id|ID mata pelajaran|number','semester_id|ID semester|number','title|Judul tugas','description|Deskripsi','assignment_type|Jenis (homework/project/practical/portfolio)','available_from|Mulai tersedia|datetime-local','due_at|Batas pengumpulan|datetime-local','maximum_score|Nilai maksimum|number']} onSubmit={(body) => void submitJson('/school/learning/assignments', body)} busy={busy} />}
+        {resource === 'question-banks' && <SimpleForm title="Buat bank soal" fields={['subject_id|ID mata pelajaran|number','title|Nama bank soal']} onSubmit={(body) => void submitJson('/school/learning/question-banks', body)} busy={busy} />}
+        {resource === 'exams' && <SimpleForm title="Buat ujian" fields={['academic_class_id|ID kelas|number','subject_id|ID mata pelajaran|number','semester_id|ID semester|number','title|Judul ujian','starts_at|Mulai|datetime-local','ends_at|Selesai|datetime-local','duration_minutes|Durasi menit|number','question_ids|ID soal (pisahkan koma)']} onSubmit={(body) => { const ids = String(body.question_ids ?? '').split(',').map((v) => Number(v.trim())).filter((v) => Number.isInteger(v) && v > 0); delete body.question_ids; void submitJson('/school/learning/exams', { ...body, question_ids: ids }); }} busy={busy} />}
+        {resource === 'pkl' && <SimpleForm title="Penempatan PKL" fields={['student_id|ID siswa|number','company_name|Nama perusahaan','company_address|Alamat perusahaan','industry|Bidang industri','starts_on|Mulai|date','ends_on|Selesai|date','supervisor_name|Pembimbing industri','supervisor_phone|Telepon pembimbing']} onSubmit={(body) => void submitJson('/school/pkl/placements', body)} busy={busy} />}
+        {resource === 'ukk' && <SimpleForm title="Catat asesmen UKK" fields={['student_id|ID siswa|number','study_program_id|ID program keahlian|number','assessment_name|Nama asesmen','scheme|Skema sertifikasi','assessed_on|Tanggal asesmen|date','score|Nilai|number','result|Hasil (pending/competent/not_competent)']} onSubmit={(body) => void submitJson('/school/ukk-assessments', body)} busy={busy} />}
+        {resource === 'portfolio' && <SimpleForm title="Tambah portofolio siswa" fields={['student_id|ID siswa|number','title|Judul','description|Deskripsi','artifact_key|Kunci artefak','artifact_url|URL artefak']} onSubmit={(body) => void submitJson('/school/portfolio/items', body)} busy={busy} />}
+        {resource === 'certifications' && <SimpleForm title="Catat sertifikasi" fields={['student_id|ID siswa|number','certification_name|Nama sertifikasi','issuing_body|Lembaga penerbit','certificate_number|Nomor sertifikat','issued_on|Tanggal terbit|date','expires_on|Tanggal kedaluwarsa|date','verification_url|URL verifikasi']} onSubmit={(body) => void submitJson('/school/certifications', body)} busy={busy} />}
+      </section>}
+
       {tab === 'dapodik' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang pekerjaan sinkronisasi</button></div><DataTable rows={rows} busy={busy} actions={(row) => <>{row.status === 'uploaded' && <button className="small-button" onClick={() => void submitJson(`/school/dapodik/jobs/${Number(row.id)}/validate`, {})}>Validasi</button>}{row.status === 'validated' && <button className="small-button" onClick={() => void submitJson(`/school/dapodik/jobs/${Number(row.id)}/apply`, {})}>Terapkan</button>}</>} /><DapodikUploadForm busy={busy} onSubmit={(form) => void submitFile('/school/dapodik/imports/students', form)} /><SimpleForm title="Tambah mapping kolom siswa" fields={['local_field|Field SIASMK (student_number/full_name/national_student_number/gender/birth_date)','dapodik_field|Nama kolom file Dapodik','owner_system|Pemilik data (dapodik/siasmk)']} onSubmit={(body) => void submitJson('/school/dapodik/mappings', body)} busy={busy} /><p className="muted">Adapter saat ini menggunakan CSV dengan mapping yang dikonfigurasi. Cocokkan format dengan file resmi Dapodik sekolah sebelum impor operasional.</p></section>}
 
       {tab === 'portal' && <section className="data-panel"><DataTable rows={rows} busy={busy} /><p className="muted">{isParent ? 'Data anak hanya ditampilkan jika hubungan wali diverifikasi dan akses portal diaktifkan sekolah.' : 'Portal siswa menampilkan data milik akun siswa yang telah diverifikasi.'}</p></section>}
@@ -362,7 +396,7 @@ function SimpleForm({ title, fields, onSubmit, busy }: { title: string; fields: 
     }
     onSubmit(body);
   }
-  return <form className="inline-form" onSubmit={submit}><h3>{title}</h3><div className="form-grid">{fields.map((field) => { const [name, label, type] = field.split('|'); return <label key={name}>{label}<input type={type ?? 'text'} value={values[name] ?? ''} onChange={(e) => setValues((current) => ({ ...current, [name]: e.target.value }))} required={!['study_program_id','default_room_id','subject_id','teacher_staff_id','room_id','staff_profile_id','competency_group','curriculum_reference','phone','email','description','homeroom_note','ends_on','purchased_on','isbn','sender','recipient','evidence_reference','ends_on','due_on','available_from','due_at'].includes(name)} /></label>; })}</div><button disabled={busy}>Simpan</button></form>;
+  return <form className="inline-form" onSubmit={submit}><h3>{title}</h3><div className="form-grid">{fields.map((field) => { const [name, label, type] = field.split('|'); return <label key={name}>{label}<input type={type ?? 'text'} value={values[name] ?? ''} onChange={(e) => setValues((current) => ({ ...current, [name]: e.target.value }))} required={!['study_program_id','default_room_id','subject_id','teacher_staff_id','room_id','staff_profile_id','competency_group','curriculum_reference','phone','email','description','homeroom_note','ends_on','purchased_on','isbn','sender','recipient','evidence_reference','ends_on','due_on','available_from','due_at','starts_at','ends_at'].includes(name)} /></label>; })}</div><button disabled={busy}>Simpan</button></form>;
 }
 
 export default App;
