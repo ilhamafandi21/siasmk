@@ -5,29 +5,85 @@
 - Docker Engine and Docker Compose v2
 - Git
 - 8 GB RAM recommended for local development
-- Ports 8080 (web), 8081 (API), 5432 (PostgreSQL), and 6379 (Redis) available
+- Ports 8080, 5432, and 6379 available
 
-## Start
+## First run (Windows PowerShell)
 
-The Compose stack is being assembled in the foundation milestone. Once the application Dockerfiles and Laravel/Vite manifests are committed, run:
+Clone the repository:
 
-```bash
-cp .env.example .env
-docker compose up -d --build
-docker compose ps
+```powershell
+git clone https://github.com/ilhamafandi21/siasmk.git
+cd siasmk
+Copy-Item .env.example .env
 ```
 
-Then inspect logs with `docker compose logs -f api` and `docker compose logs -f web`.
+Review `.env` and replace every local placeholder password. Keep the PostgreSQL initialization password and `PLATFORM_DB_PASSWORD` identical.
 
-## Configuration
+Generate an application key:
 
-Use non-production values in local `.env`. Never reuse production secrets locally. Platform DB and tenant DB connection credentials must be distinct. Tenant DB credentials are provisioned by a controlled platform workflow and must not be accepted from a browser.
+```powershell
+docker compose build
+docker compose run --rm api php artisan key:generate --show
+```
+
+Copy the printed `base64:...` value into `APP_KEY` in `.env`, then start the stack:
+
+```powershell
+docker compose up -d
+docker compose ps
+docker compose logs -f api
+```
+
+Open the UI at http://localhost:8080 and API health at http://localhost:8080/api/v1/health.
+
+## Services
+
+- Nginx: http://localhost:8080
+- React UI: served behind Nginx
+- Laravel API: proxied under `/api`
+- PostgreSQL: localhost:5432
+- Redis: localhost:6379
+- Queue worker and scheduler: background containers
+
+## Database setup
+
+After the first start, run platform migrations:
+
+```powershell
+docker compose exec api php artisan migrate --force
+```
+
+No default administrator account is seeded. Do not deploy with shared or predictable credentials. An audited platform bootstrap flow and tenant provisioning workflow are required before onboarding real schools.
+
+## Authentication API
+
+- `POST /api/v1/auth/login` with `identifier` (username or email), `password`, optional `device_name`.
+- `GET /api/v1/auth/me` with a Bearer token.
+- `POST /api/v1/auth/logout` with a Bearer token.
+- `GET /api/v1/auth/school/context` with a Bearer token and `X-Tenant-Slug`; the slug is only a selector and an active membership is always verified in the platform database.
 
 ## Quality checks
 
-Backend: `composer test` (once configured).
-Frontend: `npm run lint && npm run typecheck && npm run test` (once configured).
+Backend:
+
+```powershell
+docker compose exec api php artisan test
+docker compose exec api php artisan route:list
+```
+
+Frontend:
+
+```powershell
+docker compose build web
+```
+
+## Security notes
+
+- Never commit `.env`, production credentials, or personal data.
+- Tenant DB credentials are encrypted at rest using Laravel encryption. Set a stable, private `APP_KEY` before creating tenant registry entries.
+- The tenant resolver is middleware for tenant-scoped routes; routes must explicitly apply authentication and tenant resolution.
+- Production still needs managed secret storage, TLS, backup/PITR, restore drills, MFA, security monitoring, and a reviewed tenant provisioning workflow.
 
 ## Current state
 
-This guide documents the intended developer workflow. It is not a claim that the current repository already passes these commands. Check the GitHub Actions status and release checklist before using the application.
+This is an actively developed foundation. The full academic, financial, administrative, and integration modules are not complete yet. Do not use production school data until the release checklist is satisfied.
