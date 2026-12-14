@@ -61,6 +61,7 @@ The learning and vocational APIs have an initial implementation, including assig
 ## Finance and accounting
 
 - `GET|POST /school/finance/accounts`.
+- Read-only reports: `GET /school/finance/reports/trial-balance?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD`, `GET /school/finance/reports/income-statement?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD`, `GET /school/finance/reports/balance-sheet?as_of=YYYY-MM-DD`.
 - `GET|POST /school/finance/fiscal-periods`, `POST /school/finance/fiscal-periods/{id}/close`.
 - `GET|POST /school/finance/journal-entries`, `POST /school/finance/journal-entries/{id}/lines|post`.
 - `GET|POST /school/finance/invoices`, `POST /school/finance/payments`.

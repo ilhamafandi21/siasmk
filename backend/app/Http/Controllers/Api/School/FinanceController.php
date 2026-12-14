@@ -228,4 +228,102 @@ final class FinanceController extends Controller
         $audit->record('school.finance.refund_reviewed', $request->user()->id, $context->id(), 'payment_refunds', (string) $refundId, ['decision' => $data['decision']], $request);
         return response()->json(['message' => 'Refund request reviewed.']);
     }
+
+    public function trialBalance(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+        $rows = $this->postedAccountBalances(null, $filters['date_from'] ?? null, $filters['date_to'] ?? null);
+        $totalDebit = round((float) $rows->sum('debit_balance'), 2);
+        $totalCredit = round((float) $rows->sum('credit_balance'), 2);
+        return response()->json([
+            'data' => $rows,
+            'totals' => ['debit' => $totalDebit, 'credit' => $totalCredit, 'balanced' => abs($totalDebit - $totalCredit) < 0.01],
+            'filters' => $filters,
+        ]);
+    }
+
+    public function incomeStatement(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+        $rows = $this->postedAccountBalances(['revenue', 'expense'], $filters['date_from'] ?? null, $filters['date_to'] ?? null);
+        $revenue = $rows->where('account_type', 'revenue')->sum('credit_balance') - $rows->where('account_type', 'revenue')->sum('debit_balance');
+        $expenses = $rows->where('account_type', 'expense')->sum('debit_balance') - $rows->where('account_type', 'expense')->sum('credit_balance');
+        return response()->json([
+            'data' => $rows,
+            'totals' => [
+                'revenue' => round((float) $revenue, 2),
+                'expenses' => round((float) $expenses, 2),
+                'net_income' => round((float) ($revenue - $expenses), 2),
+            ],
+            'filters' => $filters,
+        ]);
+    }
+
+    public function balanceSheet(Request $request): JsonResponse
+    {
+        $filters = $request->validate(['as_of' => ['nullable', 'date']]);
+        $asOf = $filters['as_of'] ?? now()->toDateString();
+        $rows = $this->postedAccountBalances(['asset', 'liability', 'equity'], null, $asOf);
+        $assets = $rows->where('account_type', 'asset')->sum('debit_balance') - $rows->where('account_type', 'asset')->sum('credit_balance');
+        $liabilities = $rows->where('account_type', 'liability')->sum('credit_balance') - $rows->where('account_type', 'liability')->sum('debit_balance');
+        $equity = $rows->where('account_type', 'equity')->sum('credit_balance') - $rows->where('account_type', 'equity')->sum('debit_balance');
+        return response()->json([
+            'data' => $rows,
+            'totals' => [
+                'assets' => round((float) $assets, 2),
+                'liabilities' => round((float) $liabilities, 2),
+                'equity' => round((float) $equity, 2),
+                'liabilities_and_equity' => round((float) ($liabilities + $equity), 2),
+                'difference_before_closing_entries' => round((float) ($assets - $liabilities - $equity), 2),
+            ],
+            'as_of' => $asOf,
+            'note' => 'Neraca ini belum memasukkan laba/rugi berjalan sebagai akun laba ditahan kecuali jurnal penutupan sudah dibukukan.',
+        ]);
+    }
+
+    private function postedAccountBalances(?array $types, ?string $dateFrom, ?string $dateTo)
+    {
+        $query = DB::connection('tenant')->table('chart_of_accounts as accounts')
+            ->leftJoin('journal_lines as lines', 'lines.account_id', '=', 'accounts.id')
+            ->leftJoin('journal_entries as entries', function ($join) use ($dateFrom, $dateTo): void {
+                $join->on('entries.id', '=', 'lines.journal_entry_id')
+                    ->where('entries.status', '=', 'posted');
+                if ($dateFrom) $join->where('entries.entry_date', '>=', $dateFrom);
+                if ($dateTo) $join->where('entries.entry_date', '<=', $dateTo);
+            })
+            ->where('accounts.is_active', true)
+            ->when($types, fn ($builder) => $builder->whereIn('accounts.account_type', $types))
+            ->groupBy('accounts.id', 'accounts.code', 'accounts.name', 'accounts.account_type', 'accounts.normal_balance')
+            ->orderBy('accounts.code')
+            ->select([
+                'accounts.id', 'accounts.code', 'accounts.name',
+                'accounts.account_type', 'accounts.normal_balance',
+            ])
+            ->selectRaw('COALESCE(SUM(CASE WHEN entries.id IS NOT NULL THEN lines.debit ELSE 0 END), 0) AS total_debit')
+            ->selectRaw('COALESCE(SUM(CASE WHEN entries.id IS NOT NULL THEN lines.credit ELSE 0 END), 0) AS total_credit');
+
+        return $query->get()->map(function ($row): array {
+            $debit = round((float) $row->total_debit, 2);
+            $credit = round((float) $row->total_credit, 2);
+            $netDebit = round($debit - $credit, 2);
+            return [
+                'id' => (int) $row->id,
+                'code' => $row->code,
+                'name' => $row->name,
+                'account_type' => $row->account_type,
+                'normal_balance' => $row->normal_balance,
+                'total_debit' => $debit,
+                'total_credit' => $credit,
+                'debit_balance' => max($netDebit, 0),
+                'credit_balance' => max(-$netDebit, 0),
+            ];
+        });
+    }
+
 }

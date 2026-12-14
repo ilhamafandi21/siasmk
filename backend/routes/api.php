@@ -170,6 +170,9 @@ Route::prefix('v1')->group(function (): void {
                 ->prefix('finance')
                 ->group(function (): void {
                     Route::get('/accounts', [FinanceController::class, 'accounts']);
+                    Route::get('/reports/trial-balance', [FinanceController::class, 'trialBalance']);
+                    Route::get('/reports/income-statement', [FinanceController::class, 'incomeStatement']);
+                    Route::get('/reports/balance-sheet', [FinanceController::class, 'balanceSheet']);
                     Route::post('/accounts', [FinanceController::class, 'createAccount']);
                     Route::get('/fiscal-periods', [FinanceController::class, 'fiscalPeriods']);
                     Route::post('/fiscal-periods', [FinanceController::class, 'createFiscalPeriod']);
