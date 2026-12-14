@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\School\AcademicResourceController;
+use App\Http\Controllers\Api\School\PeopleController;
 use App\Http\Controllers\Api\TenantContextController;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureSchoolRole;
@@ -41,6 +42,21 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/{resource}', [AcademicResourceController::class, 'index']);
                     Route::get('/{resource}/{id}', [AcademicResourceController::class, 'show'])->whereNumber('id');
                 });
+
+            Route::get('/students', [PeopleController::class, 'students']);
+            Route::get('/students/{id}', [PeopleController::class, 'showStudent'])->whereNumber('id');
+            Route::get('/staff', [PeopleController::class, 'staff']);
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu,homeroom_teacher')
+                ->group(function (): void {
+                    Route::post('/students', [PeopleController::class, 'createStudent']);
+                    Route::patch('/students/{id}', [PeopleController::class, 'updateStudent'])->whereNumber('id');
+                    Route::post('/students/{id}/enrollments', [PeopleController::class, 'enrollStudent'])->whereNumber('id');
+                    Route::post('/students/{id}/guardians', [PeopleController::class, 'linkGuardian'])->whereNumber('id');
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
+                ->post('/staff', [PeopleController::class, 'createStaff']);
 
             Route::prefix('academic')
                 ->middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum')
