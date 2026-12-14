@@ -63,6 +63,9 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware('auth:sanctum')->group(function (): void {
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/logout', [AuthController::class, 'logout']);
+            Route::get('/sessions', [AuthController::class, 'sessions']);
+            Route::delete('/sessions/{tokenId}', [AuthController::class, 'revokeSession'])->whereNumber('tokenId');
+            Route::post('/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
             Route::get('/school/context', [TenantContextController::class, 'show'])->middleware(ResolveTenant::class);
         });
     });

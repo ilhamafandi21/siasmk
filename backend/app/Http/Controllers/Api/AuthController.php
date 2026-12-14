@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\\Http\\Controllers\\Api;
 
-use App\Http\Controllers\Controller;
-use App\Models\User;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
+use App\\Http\\Controllers\\Controller;
+use App\\Models\\User;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\Hash;
+use Illuminate\\Validation\\ValidationException;
+use Illuminate\\Validation\\Rules\\Password;
 
 final class AuthController extends Controller
 {
@@ -38,24 +39,7 @@ final class AuthController extends Controller
         return response()->json([
             'token_type' => 'Bearer',
             'access_token' => $token->plainTextToken,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'username' => $user->username,
-                'email' => $user->email,
-                'platform_roles' => $user->platformRoles()->where('status', 'active')->pluck('role_key')->values(),
-                'memberships' => $user->tenantMemberships()
-                    ->where('status', 'active')
-                    ->whereHas('tenant', fn ($query) => $query->where('status', 'active'))
-                    ->with('tenant:id,name,slug,status')
-                    ->get()
-                    ->map(fn ($membership) => [
-                        'tenant_id' => $membership->tenant_id,
-                        'school' => $membership->tenant?->name,
-                        'slug' => $membership->tenant?->slug,
-                        'role' => $membership->role_key,
-                    ]),
-            ],
+            'user' => $this->userPayload($user),
         ]);
     }
 
@@ -68,9 +52,68 @@ final class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
+        return response()->json($this->userPayload($request->user()));
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $sessions = $request->user()->tokens()
+            ->orderByDesc('last_used_at')
+            ->get(['id', 'name', 'last_used_at', 'created_at', 'expires_at'])
+            ->map(fn ($token) => [
+                'id' => $token->id,
+                'device_name' => $token->name,
+                'last_used_at' => $token->last_used_at,
+                'created_at' => $token->created_at,
+                'expires_at' => $token->expires_at,
+                'is_current' => (int) $request->user()->currentAccessToken()?->getKey() === (int) $token->id,
+            ]);
+
+        return response()->json(['data' => $sessions]);
+    }
+
+    public function revokeSession(Request $request, int $tokenId): JsonResponse
+    {
+        $deleted = $request->user()->tokens()->whereKey($tokenId)->delete();
+
+        if ($deleted === 0) {
+            return response()->json(['message' => 'Session not found.'], 404);
+        }
+
+        return response()->json(['message' => 'Session revoked successfully.']);
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string', 'max:256'],
+            'new_password' => ['required', 'string', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
+        ]);
+
         $user = $request->user();
 
+        if (!Hash::check($validated['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['The current password is incorrect.'],
+            ]);
+        }
+
+        $user->password = $validated['new_password'];
+        $user->save();
+
+        $currentTokenId = $user->currentAccessToken()?->getKey();
+        if ($currentTokenId) {
+            $user->tokens()->where('id', '!=', $currentTokenId)->delete();
+        }
+
         return response()->json([
+            'message' => 'Password changed successfully. Other active sessions have been revoked.',
+        ]);
+    }
+
+    private function userPayload(User $user): array
+    {
+        return [
             'id' => $user->id,
             'name' => $user->name,
             'username' => $user->username,
@@ -87,6 +130,6 @@ final class AuthController extends Controller
                     'slug' => $membership->tenant?->slug,
                     'role' => $membership->role_key,
                 ]),
-        ]);
+        ];
     }
 }

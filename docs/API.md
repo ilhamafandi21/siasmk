@@ -12,7 +12,7 @@ Base path: `/api/v1`. Protected routes require `Authorization: Bearer <token>`. 
 ## Authentication and platform
 
 - `POST /auth/login` — `identifier` (username/email), `password`, optional `device_name`.
-- `GET /auth/me`, `POST /auth/logout`, `GET /school/context`.
+- `GET /auth/me`, `POST /auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/{tokenId}` (only the authenticated user's tokens), `POST /auth/password` (requires current password, confirmed strong new password; revokes other sessions). Password changes are rate limited.
 - `GET /platform/status` — platform administrator only.
 - `POST /school/portal/claim` — authenticated user claims a single-use school invitation using `X-Tenant-Slug`.
 
