@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react';
+
+type HealthState = 'checking' | 'online' | 'offline';
+
 const modules = [
   { title: 'Akademik', description: 'Kalender, kurikulum, jadwal, kelas, dan rombongan belajar', status: 'Fondasi' },
   { title: 'Kesiswaan', description: 'PPDB, data siswa, mutasi, kenaikan kelas, dan alumni', status: 'Direncanakan' },
@@ -8,6 +12,31 @@ const modules = [
 ];
 
 export default function App() {
+  const [apiHealth, setApiHealth] = useState<HealthState>('checking');
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch('/api/v1/health', { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('API health check failed');
+        return response.json() as Promise<{ status: string }>;
+      })
+      .then((data) => setApiHealth(data.status === 'ok' ? 'online' : 'offline'))
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === 'AbortError') return;
+        setApiHealth('offline');
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  const healthLabel = {
+    checking: 'Memeriksa API',
+    online: 'API terhubung',
+    offline: 'API tidak tersedia',
+  }[apiHealth];
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -26,7 +55,10 @@ export default function App() {
           alur kerja terkontrol, dan fondasi integrasi nasional.
         </p>
         <div className="hero-meta">
-          <span><i /> API foundation online</span>
+          <span className={apiHealth === 'online' ? 'health health-online' : 'health'}>
+            <i className={apiHealth === 'online' ? 'health-dot health-dot-online' : 'health-dot'} />
+            {healthLabel}
+          </span>
           <span>Multi-tenant architecture</span>
           <span>Bahasa Indonesia</span>
         </div>
