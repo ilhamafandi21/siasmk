@@ -9,9 +9,9 @@ use RuntimeException;
 
 final class TenantConnectionManager
 {
-    public function connect(Tenant $tenant): void
+    public function connect(Tenant $tenant, bool $allowProvisioning = false): void
     {
-        if (!$tenant->isActive()) {
+        if (!$tenant->isActive() && !($allowProvisioning && $tenant->status === 'provisioning')) {
             throw new RuntimeException('Tenant is not active.');
         }
 
