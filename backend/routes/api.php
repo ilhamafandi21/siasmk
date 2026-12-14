@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\School\ScheduleController;
 use App\Http\Controllers\Api\School\StudentPortalController;
 use App\Http\Controllers\Api\School\StudentLifecycleController;
 use App\Http\Controllers\Api\School\SchoolProfileController;
+use App\Http\Controllers\Api\School\SchoolAccessControlController;
 use App\Http\Controllers\Api\School\CurriculumController;
 use App\Http\Controllers\Api\School\StaffAssignmentController;
 use App\Http\Controllers\Api\School\FinanceController;

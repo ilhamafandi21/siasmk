@@ -2,6 +2,8 @@
 
 namespace App\Support\Authorization;
 
+use Illuminate\Support\Facades\DB;
+
 final class SchoolPermission
 {
     /**
@@ -25,7 +27,7 @@ final class SchoolPermission
                 continue;
             }
 
-            $override = \\Illuminate\\Support\\Facades\\DB::connection('tenant')
+            $override = DB::connection('tenant')
                 ->table('role_permission_overrides')
                 ->where('role_key', $role)
                 ->where('permission_key', $permission)
