@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\School\ReportCardPortalController;
 use App\Http\Controllers\Api\School\DataGovernanceController;
 use App\Http\Controllers\Api\School\IntegrationController;
 use App\Http\Controllers\Api\School\DapodikSyncController;
+use App\Http\Controllers\Api\School\LearningController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\TenantContextController;
@@ -65,6 +66,43 @@ Route::prefix('v1')->group(function (): void {
         ->middleware(['auth:sanctum', ResolveTenant::class])
         ->group(function (): void {
             Route::get('/context', [TenantContextController::class, 'show']);
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,teacher,homeroom_teacher')
+                ->prefix('learning')
+                ->group(function (): void {
+                    Route::get('/assignments', [LearningController::class, 'assignments']);
+                    Route::post('/assignments', [LearningController::class, 'createAssignment']);
+                    Route::post('/assignments/{assignmentId}/publish', [LearningController::class, 'publishAssignment'])->whereNumber('assignmentId');
+                    Route::get('/assignments/{assignmentId}/submissions', [LearningController::class, 'submissions'])->whereNumber('assignmentId');
+                    Route::post('/submissions/{submissionId}/grade', [LearningController::class, 'gradeSubmission'])->whereNumber('submissionId');
+                    Route::get('/question-banks', [LearningController::class, 'questionBanks']);
+                    Route::post('/question-banks', [LearningController::class, 'createQuestionBank']);
+                    Route::post('/question-banks/{bankId}/questions', [LearningController::class, 'createQuestion'])->whereNumber('bankId');
+                    Route::get('/exams', [LearningController::class, 'exams']);
+                    Route::post('/exams', [LearningController::class, 'createExam']);
+                    Route::post('/exams/{examId}/publish', [LearningController::class, 'publishExam'])->whereNumber('examId');
+                    Route::post('/exam-answers/{answerId}/grade', [LearningController::class, 'gradeEssayAnswer'])->whereNumber('answerId');
+                    Route::post('/remedial', [LearningController::class, 'createRemedial']);
+                    Route::post('/enrichment', [LearningController::class, 'createEnrichment']);
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,teacher,homeroom_teacher')
+                ->prefix('pkl')
+                ->group(function (): void {
+                    Route::get('/placements', [LearningController::class, 'pklPlacements']);
+                    Route::post('/placements', [LearningController::class, 'createPklPlacement']);
+                    Route::post('/placements/{placementId}/evaluations', [LearningController::class, 'evaluatePkl'])->whereNumber('placementId');
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,teacher,homeroom_teacher')
+                ->group(function (): void {
+                    Route::post('/ukk-assessments', [LearningController::class, 'createUkkAssessment']);
+                    Route::get('/portfolio/items', [LearningController::class, 'portfolioItems']);
+                    Route::post('/portfolio/items', [LearningController::class, 'createPortfolioItem']);
+                    Route::post('/portfolio/items/{itemId}/review', [LearningController::class, 'reviewPortfolioItem'])->whereNumber('itemId');
+                    Route::get('/certifications', [LearningController::class, 'certifications']);
+                    Route::post('/certifications', [LearningController::class, 'createCertification']);
+                });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,homeroom_teacher')
                 ->prefix('report-cards')
@@ -226,6 +264,12 @@ Route::prefix('v1')->group(function (): void {
                 ->group(function (): void {
                     Route::get('/profile', [StudentPortalController::class, 'profile']);
                     Route::get('/report-cards', [ReportCardPortalController::class, 'student']);
+                    Route::get('/assignments', [LearningController::class, 'studentAssignments']);
+                    Route::post('/assignments/{assignmentId}/submit', [LearningController::class, 'submitAssignment'])->whereNumber('assignmentId');
+                    Route::get('/exams', [LearningController::class, 'studentExams']);
+                    Route::post('/exams/{examId}/start', [LearningController::class, 'startExam'])->whereNumber('examId');
+                    Route::post('/exam-attempts/{attemptId}/answers', [LearningController::class, 'answerExam'])->whereNumber('attemptId');
+                    Route::post('/exam-attempts/{attemptId}/submit', [LearningController::class, 'submitExam'])->whereNumber('attemptId');
                     Route::get('/attendance', [StudentPortalController::class, 'attendance']);
                     Route::get('/grades', [StudentPortalController::class, 'grades']);
                     Route::get('/schedule', [StudentPortalController::class, 'schedule']);

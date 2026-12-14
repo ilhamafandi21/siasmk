@@ -65,53 +65,35 @@ final class PortalAccessController extends Controller
         $tenantId = $context->id();
         $hash = hash('sha256', $data['token']);
 
-        $invitation = DB::connection('tenant')->table('portal_invitations')
-            ->where('token_hash', $hash)
-            ->where('status', 'pending')
-            ->first();
-        abort_if(!$invitation || now()->greaterThan($invitation->expires_at), 410, 'Invitation is invalid or expired.');
+        $invitation = DB::connection('tenant')->transaction(function () use ($hash, $userId) {
+            $invitation = DB::connection('tenant')->table('portal_invitations')
+                ->where('token_hash', $hash)->where('status', 'pending')->lockForUpdate()->first();
+            abort_if(!$invitation || now()->greaterThan($invitation->expires_at), 410, 'Invitation is invalid or expired.');
 
-        DB::connection('tenant')->transaction(function () use ($invitation, $userId): void {
             if ($invitation->account_type === 'student') {
                 DB::connection('tenant')->table('student_user_accounts')->insert([
-                    'student_id' => $invitation->target_id,
-                    'platform_user_id' => $userId,
-                    'status' => 'active',
-                    'verified_at' => now(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
+                    'student_id' => $invitation->target_id, 'platform_user_id' => $userId,
+                    'status' => 'active', 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             } elseif ($invitation->account_type === 'guardian') {
                 $enabled = DB::connection('tenant')->table('student_guardians')
-                    ->where('guardian_id', $invitation->target_id)
-                    ->where('portal_access_enabled', true)
-                    ->exists();
+                    ->where('guardian_id', $invitation->target_id)->where('portal_access_enabled', true)->exists();
                 abort_unless($enabled, 403, 'Guardian access is no longer enabled.');
                 DB::connection('tenant')->table('guardian_user_accounts')->insert([
-                    'guardian_id' => $invitation->target_id,
-                    'platform_user_id' => $userId,
-                    'status' => 'active',
-                    'verified_at' => now(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
+                    'guardian_id' => $invitation->target_id, 'platform_user_id' => $userId,
+                    'status' => 'active', 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             } else {
                 DB::connection('tenant')->table('staff_user_accounts')->insert([
-                    'staff_profile_id' => $invitation->target_id,
-                    'platform_user_id' => $userId,
-                    'status' => 'active',
-                    'verified_at' => now(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
+                    'staff_profile_id' => $invitation->target_id, 'platform_user_id' => $userId,
+                    'status' => 'active', 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
 
             DB::connection('tenant')->table('portal_invitations')->where('id', $invitation->id)->update([
-                'status' => 'claimed',
-                'claimed_by' => $userId,
-                'claimed_at' => now(),
-                'updated_at' => now(),
+                'status' => 'claimed', 'claimed_by' => $userId, 'claimed_at' => now(), 'updated_at' => now(),
             ]);
+            return $invitation;
         });
 
         $role = match ($invitation->account_type) {
