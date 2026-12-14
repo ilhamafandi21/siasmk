@@ -14,9 +14,23 @@ use Illuminate\Validation\ValidationException;
 
 final class LearningController extends Controller
 {
-    public function assignments(Request $request): JsonResponse
+    public function assignments(Request $request, StaffAuthorization $staff, TenantContext $context): JsonResponse
     {
         $query = DB::connection('tenant')->table('learning_assignments')->orderByDesc('id');
+        if (!$staff->isSchoolAdministrator($request, $context->id())) {
+            $profileId = $staff->profileId($request);
+            $query->whereExists(function ($subquery) use ($profileId): void {
+                $subquery->selectRaw('1')->from('staff_class_assignments as sca')
+                    ->whereColumn('sca.academic_class_id', 'learning_assignments.academic_class_id')
+                    ->where('sca.staff_profile_id', $profileId)->where('sca.status', 'active')
+                    ->where(function ($scope): void {
+                        $scope->whereColumn('sca.subject_id', 'learning_assignments.subject_id')
+                            ->orWhere(function ($homeroom): void {
+                                $homeroom->whereNull('sca.subject_id')->where('sca.assignment_type', 'homeroom');
+                            });
+                    });
+            });
+        }
         if ($request->filled('class_id')) $query->where('academic_class_id', (int) $request->query('class_id'));
         if ($request->filled('status')) $query->where('status', $request->string('status')->toString());
         return response()->json($query->paginate(50));
@@ -110,9 +124,17 @@ final class LearningController extends Controller
         return response()->json(['message' => 'Assignment graded.']);
     }
 
-    public function questionBanks(Request $request): JsonResponse
+    public function questionBanks(Request $request, StaffAuthorization $staff, TenantContext $context): JsonResponse
     {
         $query = DB::connection('tenant')->table('question_banks')->orderBy('title');
+        if (!$staff->isSchoolAdministrator($request, $context->id())) {
+            $profileId = $staff->profileId($request);
+            $query->whereExists(function ($subquery) use ($profileId): void {
+                $subquery->selectRaw('1')->from('staff_class_assignments as sca')
+                    ->whereColumn('sca.subject_id', 'question_banks.subject_id')
+                    ->where('sca.staff_profile_id', $profileId)->where('sca.status', 'active');
+            });
+        }
         if ($request->filled('subject_id')) $query->where('subject_id', (int) $request->query('subject_id'));
         return response()->json($query->paginate(50));
     }
@@ -209,9 +231,23 @@ final class LearningController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('exam_sessions')->where('id', $id)->first()], 201);
     }
 
-    public function exams(Request $request): JsonResponse
+    public function exams(Request $request, StaffAuthorization $staff, TenantContext $context): JsonResponse
     {
         $query = DB::connection('tenant')->table('exam_sessions')->orderByDesc('starts_at');
+        if (!$staff->isSchoolAdministrator($request, $context->id())) {
+            $profileId = $staff->profileId($request);
+            $query->whereExists(function ($subquery) use ($profileId): void {
+                $subquery->selectRaw('1')->from('staff_class_assignments as sca')
+                    ->whereColumn('sca.academic_class_id', 'exam_sessions.academic_class_id')
+                    ->where('sca.staff_profile_id', $profileId)->where('sca.status', 'active')
+                    ->where(function ($scope): void {
+                        $scope->whereColumn('sca.subject_id', 'exam_sessions.subject_id')
+                            ->orWhere(function ($homeroom): void {
+                                $homeroom->whereNull('sca.subject_id')->where('sca.assignment_type', 'homeroom');
+                            });
+                    });
+            });
+        }
         if ($request->filled('class_id')) $query->where('academic_class_id', (int) $request->query('class_id'));
         return response()->json($query->paginate(50));
     }
@@ -400,12 +436,15 @@ final class LearningController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('student_enrichment_records')->where('id', $id)->first()], 201);
     }
 
-    public function pklPlacements(Request $request): JsonResponse
+    public function pklPlacements(Request $request, StaffAuthorization $staff, TenantContext $context): JsonResponse
     {
         $query = DB::connection('tenant')->table('pkl_placements')
             ->join('students', 'students.id', '=', 'pkl_placements.student_id')
             ->select('pkl_placements.*', 'students.student_number', 'students.full_name')
             ->orderByDesc('pkl_placements.starts_on');
+        if (!$staff->isSchoolAdministrator($request, $context->id())) {
+            $this->restrictStudentRowsToAssignedClasses($query, $request, $staff, $context, 'pkl_placements.student_id');
+        }
         if ($request->filled('status')) $query->where('pkl_placements.status', $request->string('status')->toString());
         return response()->json($query->paginate(50));
     }
@@ -469,12 +508,15 @@ final class LearningController extends Controller
         return response()->json(['data' => DB::connection('tenant')->table('ukk_assessments')->where('id', $id)->first()], 201);
     }
 
-    public function portfolioItems(Request $request): JsonResponse
+    public function portfolioItems(Request $request, StaffAuthorization $staff, TenantContext $context): JsonResponse
     {
         $query = DB::connection('tenant')->table('student_portfolio_items')
             ->join('students', 'students.id', '=', 'student_portfolio_items.student_id')
             ->select('student_portfolio_items.*', 'students.student_number', 'students.full_name')
             ->orderByDesc('student_portfolio_items.id');
+        if (!$staff->isSchoolAdministrator($request, $context->id())) {
+            $this->restrictStudentRowsToAssignedClasses($query, $request, $staff, $context, 'student_portfolio_items.student_id');
+        }
         if ($request->filled('student_id')) $query->where('student_portfolio_items.student_id', (int) $request->query('student_id'));
         return response()->json($query->paginate(50));
     }
@@ -514,12 +556,15 @@ final class LearningController extends Controller
         return response()->json(['message' => 'Portfolio item reviewed.']);
     }
 
-    public function certifications(Request $request): JsonResponse
+    public function certifications(Request $request, StaffAuthorization $staff, TenantContext $context): JsonResponse
     {
         $query = DB::connection('tenant')->table('student_certifications')
             ->join('students', 'students.id', '=', 'student_certifications.student_id')
             ->select('student_certifications.*', 'students.student_number', 'students.full_name')
             ->orderByDesc('student_certifications.issued_on');
+        if (!$staff->isSchoolAdministrator($request, $context->id())) {
+            $this->restrictStudentRowsToAssignedClasses($query, $request, $staff, $context, 'student_certifications.student_id');
+        }
         if ($request->filled('student_id')) $query->where('student_certifications.student_id', (int) $request->query('student_id'));
         return response()->json($query->paginate(50));
     }
@@ -596,6 +641,24 @@ final class LearningController extends Controller
             ->where('student_enrollments.enrollment_status', 'active')
             ->exists();
         abort_unless($authorized, 403, 'No active class assignment for this student.');
+    }
+
+
+    private function restrictStudentRowsToAssignedClasses($query, Request $request, StaffAuthorization $staff, TenantContext $context, string $studentColumn): void
+    {
+        $profileId = $staff->profileId($request);
+        if (!$profileId) {
+            $query->whereRaw('1 = 0');
+            return;
+        }
+        $query->whereExists(function ($subquery) use ($profileId, $studentColumn): void {
+            $subquery->selectRaw('1')->from('student_enrollments as se')
+                ->join('staff_class_assignments as sca', 'sca.academic_class_id', '=', 'se.academic_class_id')
+                ->whereColumn('se.student_id', $studentColumn)
+                ->where('se.enrollment_status', 'active')
+                ->where('sca.staff_profile_id', $profileId)
+                ->where('sca.status', 'active');
+        });
     }
 
 }
