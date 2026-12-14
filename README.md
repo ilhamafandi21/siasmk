@@ -8,7 +8,7 @@ SIASMK is a modular monolith for Indonesian vocational schools, designed for mul
 
 - Frontend: React + TypeScript + Vite.
 - Backend: Laravel REST API (PHP 8.3+).
-- Data: PostgreSQL platform database plus a dedicated database per school tenant.
+- Data: PostgreSQL platform database plus a dedicated database per school tenant. The local Compose bootstrap role is separate from the least-privilege platform application role.
 - Runtime: Docker Compose, Nginx, Redis, queue worker, scheduler.
 - Storage: S3-compatible object storage adapter (local development storage initially).
 
