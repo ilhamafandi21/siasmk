@@ -29,6 +29,18 @@ return [
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
+        'provisioner' => [
+            'driver' => 'pgsql',
+            'host' => env('DB_PROVISIONER_HOST', '127.0.0.1'),
+            'port' => env('DB_PROVISIONER_PORT', '5432'),
+            'database' => env('DB_PROVISIONER_DATABASE', 'postgres'),
+            'username' => env('DB_PROVISIONER_USERNAME'),
+            'password' => env('DB_PROVISIONER_PASSWORD'),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'search_path' => 'public',
+            'sslmode' => env('DB_PROVISIONER_SSLMODE', 'prefer'),
+        ],
     ],
     'migrations' => [
         'table' => 'migrations',
