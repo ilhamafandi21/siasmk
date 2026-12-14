@@ -12,7 +12,8 @@ Base path: `/api/v1`. Protected routes require `Authorization: Bearer <token>`. 
 ## Authentication and platform
 
 - `POST /auth/login` — `identifier` (username/email), `password`, optional `device_name`.
-- `GET /auth/me`, `POST /auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/{tokenId}` (only the authenticated user's tokens), `POST /auth/password` (requires current password, confirmed strong new password; revokes other sessions). Password changes are rate limited.
+- `GET /auth/me`, `POST /auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/{tokenId}` (only the authenticated user's tokens), `POST /auth/password` (requires current password, confirmed strong new password; revokes other sessions).
+- MFA: `POST /auth/mfa/setup` returns a temporary TOTP secret and otpauth URI (10-minute setup window); `POST /auth/mfa/confirm` verifies the authenticator code and returns one-time recovery codes; `POST /auth/mfa/disable` requires the current password and a valid TOTP or unused recovery code. Login requires `mfa_code` when MFA is enabled. Recovery codes are stored as hashes and consumed once.
 - `GET /platform/status` — platform administrator only.
 - `POST /school/portal/claim` — authenticated user claims a single-use school invitation using `X-Tenant-Slug`.
 

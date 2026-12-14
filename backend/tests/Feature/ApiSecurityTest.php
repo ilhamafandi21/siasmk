@@ -45,6 +45,9 @@ class ApiSecurityTest extends TestCase
             'new_password' => 'New-Strong-Password-123!',
             'new_password_confirmation' => 'New-Strong-Password-123!',
         ])->assertUnauthorized();
+        $this->postJson('/api/v1/auth/mfa/setup')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/mfa/confirm', ['code' => '123456'])->assertUnauthorized();
+        $this->postJson('/api/v1/auth/mfa/disable', ['current_password' => 'x', 'code' => '123456'])->assertUnauthorized();
     }
 
     public function test_public_school_registration_validates_slug_format(): void
