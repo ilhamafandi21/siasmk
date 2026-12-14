@@ -13,6 +13,7 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Tenant membership verification, isolated PostgreSQL connections, request context cleanup.
 - [x] Platform/school roles, append-only platform audit events.
 - [x] Single-use invitations for student, guardian and staff accounts.
+- [~] Public school registration requests, platform review UI/API, approved tenant provisioning CLI and first School Administrator bootstrap CLI. Contact verification, self-service provisioning and automated account invitation delivery remain outstanding.
 - [ ] MFA, password recovery, full permission catalogue, organizational scopes, support grants/break-glass workflow.
 - [ ] Queue tenant-context lifecycle hooks, tamper-evident external audit sink and cross-tenant penetration tests.
 
@@ -42,7 +43,8 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Asset register, asset assignment/return, inventory ledger with stock-negative prevention, procurement request review and maintenance work orders.
 - [x] Incoming/outgoing correspondence records, private local archive upload/download, retention metadata and legal holds.
 - [x] Library catalogue, copy tracking, loans and returns.
-- [ ] Provider-specific payment checkout/settlement/refund adapters, bank reconciliation, budgets, financial statements and complete double-entry source automation.
+- [~] Read-only trial balance, income statement and balance sheet APIs with date filters.
+- [ ] Provider-specific payment checkout/settlement/refund adapters, bank reconciliation, budgets, closing entries and complete double-entry source automation.
 - [ ] Payroll components, attendance-to-payroll integration, statutory PPh21/BPJS workflow (manual external deductions only for now).
 - [ ] Procurement receiving, vendor management, depreciation runs, maintenance completion and inventory stock counts.
 - [ ] Retention automation, S3-compatible storage, malware scanning, document preview and complete archive access policy.

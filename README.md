@@ -13,18 +13,18 @@ School Information & Academic Management System for Indonesian vocational school
 ## Current implementation
 
 The repository contains working development foundations and initial vertical slices for:
-- Authentication, platform roles, tenant membership, isolated school database provisioning and migrations.
+- Authentication, platform roles, tenant membership, isolated school database provisioning and migrations; public school registration requests, platform review console and first school administrator bootstrap.
 - School profile, academic master data, curriculum approval, staff/class/subject assignments and timetable conflict checks.
 - Student/staff profiles, PPDB, promotion/transfer/graduation workflows, attendance QR, assessment locking and report cards.
 - Verified student and guardian portals with access scoped to linked records; initial assignment submission and online exam attempts with objective auto-marking and manual essay grading.
-- Double-entry journal posting checks, student invoices, manual payment recording and signed payment webhook processing.
+- Double-entry journal posting checks, trial balance, income statement and balance sheet reports, student invoices, manual payment recording and signed payment webhook processing.
 - HR contracts, leave requests and manual payroll workflow; asset register, inventory transactions, procurement requests and maintenance work orders.
 - TU correspondence, private local archive file storage, retention metadata and legal holds; library catalogue, copies and loans.
 - Initial vocational workflows for PKL placements/evaluation, UKK records, student portfolios and certifications.
 - WhatsApp Business Cloud API configuration per school, consent checks, approved template queueing and delivery callbacks.
 - Data subject requests, consent records, security incident records and a configurable CSV-based Dapodik mapping/import/export adapter.
 
-This is **not yet production-complete**. Dedicated learning/vocational feature tests, offline exam workflows, PjBL evidence, provider-specific payment checkout adapters, official Dapodik format certification, MFA, accounting reports, statutory payroll integrations, S3 storage, malware scanning, backup/restore drills, monitoring, accessibility certification and complete operational UI are still pending. See [delivery roadmap](docs/ROADMAP.md).
+This is **not yet production-complete**. Dedicated learning/vocational feature tests, offline exam workflows, PjBL evidence, provider-specific payment checkout adapters, official Dapodik format certification, MFA, accounting closing/reconciliation, statutory payroll integrations, S3 storage, malware scanning, backup/restore drills, monitoring, accessibility certification and complete operational UI are still pending. See [delivery roadmap](docs/ROADMAP.md).
 
 ## Quick start
 

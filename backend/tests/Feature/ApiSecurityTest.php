@@ -18,6 +18,34 @@ class ApiSecurityTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_platform_registration_review_requires_authentication(): void
+    {
+        $this->getJson('/api/v1/platform/tenant-registration-requests')->assertUnauthorized();
+    }
+
+    public function test_student_learning_routes_require_authentication(): void
+    {
+        $this->getJson('/api/v1/school/student-portal/assignments')->assertUnauthorized();
+        $this->getJson('/api/v1/school/student-portal/exams')->assertUnauthorized();
+    }
+
+    public function test_financial_reports_require_authentication(): void
+    {
+        $this->getJson('/api/v1/school/finance/reports/trial-balance')->assertUnauthorized();
+        $this->getJson('/api/v1/school/finance/reports/income-statement')->assertUnauthorized();
+        $this->getJson('/api/v1/school/finance/reports/balance-sheet')->assertUnauthorized();
+    }
+
+    public function test_public_school_registration_validates_slug_format(): void
+    {
+        $this->postJson('/api/v1/public/school-registration-requests', [
+            'school_name' => 'SMK Test',
+            'slug' => 'INVALID SLUG',
+            'contact_name' => 'Test Contact',
+            'contact_email' => 'contact@example.test',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['slug']);
+    }
+
     public function test_payment_webhook_rejects_invalid_signature_before_tenant_lookup(): void
     {
         config(['services.payments.webhook_secret' => 'test-webhook-secret-for-feature-test']);

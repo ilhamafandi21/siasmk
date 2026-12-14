@@ -68,6 +68,9 @@ function App() {
   const [resource, setResource] = useState<string>('academic-years');
   const [search, setSearch] = useState('');
   const [qrToken, setQrToken] = useState('');
+  const [reportDateFrom, setReportDateFrom] = useState('');
+  const [reportDateTo, setReportDateTo] = useState('');
+  const [reportAsOf, setReportAsOf] = useState('');
 
   const isPlatformAdmin = user?.platform_roles?.some((role) => ['platform_super_admin', 'platform_admin'].includes(role)) ?? false;
   const activeMembership = useMemo(() => user?.memberships.find((item) => item.slug === tenantSlug), [user, tenantSlug]);
@@ -111,16 +114,26 @@ function App() {
         path = paths[resource] ?? paths.assignments;
       }
       if (!path) { setRows([]); setBusy(false); return; }
-      const result = await api<Page<Row> | { data: Row[] } | Row>(path + (search ? `?search=${encodeURIComponent(search)}` : ''), { token, tenantSlug });
-      if ('data' in result && Array.isArray(result.data)) setRows(result.data);
-      else setRows([result as Row]);
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      if (tab === 'finance' && resource.startsWith('reports/')) {
+        if (resource === 'reports/balance-sheet') { if (reportAsOf) params.set('as_of', reportAsOf); }
+        else { if (reportDateFrom) params.set('date_from', reportDateFrom); if (reportDateTo) params.set('date_to', reportDateTo); }
+      }
+      const query = params.toString();
+      const result = await api<Page<Row> | { data: Row[]; totals?: Record<string, unknown>; note?: string; as_of?: string } | Row>(path + (query ? '?' + query : ''), { token, tenantSlug });
+      if ('data' in result && Array.isArray(result.data)) {
+        setRows(result.data);
+        const report = result as { totals?: Record<string, unknown>; note?: string; as_of?: string };
+        if (report.totals) setNotice(Object.entries(report.totals).map(([key, value]) => key + ': ' + String(value)).join(' · ') + (report.note ? ' · ' + report.note : '') + (report.as_of ? ' · Per tanggal ' + report.as_of : ''));
+      } else setRows([result as Row]);
     } catch (error) {
       setNotice(errorMessage(error));
       setRows([]);
     } finally {
       setBusy(false);
     }
-  }, [token, tenantSlug, tab, resource, search, roles]);
+  }, [token, tenantSlug, tab, resource, search, roles, reportDateFrom, reportDateTo, reportAsOf]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -276,7 +289,7 @@ function App() {
 
       {tab === 'reportCards' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang rapor</button></div><DataTable rows={rows} busy={busy} />{!isStudent && !isParent && <SimpleForm title="Generate rapor kelas" fields={['academic_class_id|ID kelas|number','semester_id|ID semester|number','homeroom_note|Catatan wali kelas']} onSubmit={(body) => void submitJson('/school/report-cards/generate', body)} busy={busy} />}</section>}
 
-      {tab === 'finance' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="accounts">Chart of Accounts</option><option value="fiscal-periods">Periode Fiskal</option><option value="journal-entries">Jurnal</option><option value="invoices">Tagihan Siswa</option><option value="reports/trial-balance">Neraca Saldo</option><option value="reports/income-statement">Laba Rugi</option><option value="reports/balance-sheet">Neraca</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'accounts' && <SimpleForm title="Tambah akun" fields={['code|Kode akun','name|Nama akun','account_type|Tipe (asset/liability/equity/revenue/expense)','normal_balance|Saldo normal (debit/credit)']} onSubmit={(body) => void submitJson('/school/finance/accounts', body)} busy={busy} />}{resource === 'fiscal-periods' && <SimpleForm title="Buat periode fiskal" fields={['name|Nama periode','starts_on|Mulai|date','ends_on|Selesai|date']} onSubmit={(body) => void submitJson('/school/finance/fiscal-periods', body)} busy={busy} />}{resource === 'journal-entries' && <SimpleForm title="Buat jurnal draft" fields={['fiscal_period_id|ID periode fiskal|number','entry_number|Nomor jurnal','entry_date|Tanggal|date','description|Keterangan']} onSubmit={(body) => void submitJson('/school/finance/journal-entries', body)} busy={busy} />}</section>}
+      {tab === 'finance' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="accounts">Chart of Accounts</option><option value="fiscal-periods">Periode Fiskal</option><option value="journal-entries">Jurnal</option><option value="invoices">Tagihan Siswa</option><option value="reports/trial-balance">Neraca Saldo</option><option value="reports/income-statement">Laba Rugi</option><option value="reports/balance-sheet">Neraca</option></select>{resource === 'reports/balance-sheet' ? <label>Per tanggal<input type="date" value={reportAsOf} onChange={(e) => setReportAsOf(e.target.value)} /></label> : resource.startsWith('reports/') ? <><label>Dari<input type="date" value={reportDateFrom} onChange={(e) => setReportDateFrom(e.target.value)} /></label><label>Sampai<input type="date" value={reportDateTo} onChange={(e) => setReportDateTo(e.target.value)} /></label></> : null}<button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'accounts' && <SimpleForm title="Tambah akun" fields={['code|Kode akun','name|Nama akun','account_type|Tipe (asset/liability/equity/revenue/expense)','normal_balance|Saldo normal (debit/credit)']} onSubmit={(body) => void submitJson('/school/finance/accounts', body)} busy={busy} />}{resource === 'fiscal-periods' && <SimpleForm title="Buat periode fiskal" fields={['name|Nama periode','starts_on|Mulai|date','ends_on|Selesai|date']} onSubmit={(body) => void submitJson('/school/finance/fiscal-periods', body)} busy={busy} />}{resource === 'journal-entries' && <SimpleForm title="Buat jurnal draft" fields={['fiscal_period_id|ID periode fiskal|number','entry_number|Nomor jurnal','entry_date|Tanggal|date','description|Keterangan']} onSubmit={(body) => void submitJson('/school/finance/journal-entries', body)} busy={busy} />}</section>}
 
       {tab === 'hr' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="contracts">Kontrak Pegawai</option><option value="leave-requests">Cuti/Izin</option><option value="payroll-periods">Periode Payroll</option><option value="payroll-runs">Payroll Runs</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'contracts' && <SimpleForm title="Tambah kontrak" fields={['staff_profile_id|ID pegawai|number','contract_type|Jenis (permanent/fixed_term/part_time/contractor)','starts_on|Mulai|date','ends_on|Selesai|date','base_salary|Gaji pokok|number']} onSubmit={(body) => void submitJson('/school/hr/contracts', body)} busy={busy} />}{resource === 'payroll-periods' && <SimpleForm title="Buat periode payroll" fields={['name|Nama periode','starts_on|Mulai|date','ends_on|Selesai|date','payment_date|Tanggal pembayaran|date']} onSubmit={(body) => void submitJson('/school/hr/payroll-periods', body)} busy={busy} />}</section>}
 
