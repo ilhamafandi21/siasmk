@@ -57,6 +57,8 @@ final class HumanResourcesController extends Controller
 
     public function createPayrollRun(Request $request, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
+        $roles = $request->user()->tenantMemberships()->where('tenant_id', $context->id())->where('status', 'active')->pluck('role_key')->all();
+        abort_unless(count(array_intersect($roles, ['school_administrator', 'school_treasurer'])) > 0, 403, 'Payroll preparation requires Treasurer or School Administrator role.');
         $data = $request->validate([
             'payroll_period_id' => ['required', 'integer', 'exists:tenant.payroll_periods,id'],
             'run_number' => ['required', 'string', 'max:60'],
@@ -124,6 +126,8 @@ final class HumanResourcesController extends Controller
 
     public function approvePayrollRun(Request $request, int $runId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
+        $roles = $request->user()->tenantMemberships()->where('tenant_id', $context->id())->where('status', 'active')->pluck('role_key')->all();
+        abort_unless(in_array('principal', $roles, true) || in_array('school_administrator', $roles, true), 403, 'Only the Principal or School Administrator may approve payroll.');
         $updated = DB::connection('tenant')->table('payroll_runs')->where('id', $runId)->where('status', 'review')->update([
             'status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'updated_at' => now(),
         ]);
@@ -134,6 +138,8 @@ final class HumanResourcesController extends Controller
 
     public function markPayrollPaid(Request $request, int $runId, PlatformAuditEventWriter $audit, TenantContext $context): JsonResponse
     {
+        $roles = $request->user()->tenantMemberships()->where('tenant_id', $context->id())->where('status', 'active')->pluck('role_key')->all();
+        abort_unless(in_array('school_treasurer', $roles, true) || in_array('school_administrator', $roles, true), 403, 'Only the Treasurer or School Administrator may mark payroll paid.');
         $data = $request->validate(['paid_on' => ['required', 'date']]);
         $updated = DB::connection('tenant')->table('payroll_runs')->where('id', $runId)->where('status', 'approved')->update([
             'status' => 'paid', 'paid_by' => $request->user()->id, 'paid_at' => $data['paid_on'], 'updated_at' => now(),

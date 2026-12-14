@@ -20,6 +20,12 @@ use App\Http\Controllers\Api\School\AssetInventoryController;
 use App\Http\Controllers\Api\School\HumanResourcesController;
 use App\Http\Controllers\Api\School\OfficeLibraryController;
 use App\Http\Controllers\Api\School\ArchiveFileController;
+use App\Http\Controllers\Api\School\ReportCardController;
+use App\Http\Controllers\Api\School\ReportCardPortalController;
+use App\Http\Controllers\Api\School\DataGovernanceController;
+use App\Http\Controllers\Api\School\IntegrationController;
+use App\Http\Controllers\Api\School\DapodikSyncController;
+use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\TenantContextController;
 use App\Http\Middleware\EnsurePlatformRole;
@@ -36,6 +42,8 @@ Route::prefix('v1')->group(function (): void {
     ]));
 
     Route::post('/webhooks/payments/{provider}', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');
+    Route::get('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:60,1');
+    Route::post('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:120,1');
 
     Route::middleware(['auth:sanctum', EnsurePlatformRole::class.':platform_super_admin,platform_admin'])
         ->get('/platform/status', fn () => response()->json(['status' => 'ok', 'scope' => 'platform-admin']));
@@ -57,6 +65,59 @@ Route::prefix('v1')->group(function (): void {
         ->middleware(['auth:sanctum', ResolveTenant::class])
         ->group(function (): void {
             Route::get('/context', [TenantContextController::class, 'show']);
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,vice_principal_curriculum,homeroom_teacher')
+                ->prefix('report-cards')
+                ->group(function (): void {
+                    Route::get('/', [ReportCardController::class, 'index']);
+                    Route::get('/{reportCardId}', [ReportCardController::class, 'show'])->whereNumber('reportCardId');
+                    Route::post('/generate', [ReportCardController::class, 'generate']);
+                    Route::post('/{reportCardId}/submit', [ReportCardController::class, 'submit'])->whereNumber('reportCardId');
+                    Route::post('/{reportCardId}/review', [ReportCardController::class, 'review'])->whereNumber('reportCardId');
+                    Route::post('/{reportCardId}/approve', [ReportCardController::class, 'approve'])->whereNumber('reportCardId');
+                    Route::post('/{reportCardId}/publish', [ReportCardController::class, 'publish'])->whereNumber('reportCardId');
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal')
+                ->prefix('privacy')
+                ->group(function (): void {
+                    Route::get('/consents', [DataGovernanceController::class, 'consents']);
+                    Route::post('/consents', [DataGovernanceController::class, 'grantConsent']);
+                    Route::post('/consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawConsent'])->whereNumber('consentId');
+                    Route::get('/data-subject-requests', [DataGovernanceController::class, 'dataSubjectRequests']);
+                    Route::post('/data-subject-requests', [DataGovernanceController::class, 'createDataSubjectRequest']);
+                    Route::post('/data-subject-requests/{requestId}/update', [DataGovernanceController::class, 'updateDataSubjectRequest'])->whereNumber('requestId');
+                    Route::get('/security-incidents', [DataGovernanceController::class, 'securityIncidents']);
+                    Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident']);
+                    Route::patch('/security-incidents/{incidentId}', [DataGovernanceController::class, 'updateSecurityIncident'])->whereNumber('incidentId');
+                    Route::get('/whatsapp-consents', [DataGovernanceController::class, 'whatsappConsents']);
+                    Route::post('/whatsapp-consents', [DataGovernanceController::class, 'recordWhatsappConsent']);
+                    Route::post('/whatsapp-consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawWhatsappConsent'])->whereNumber('consentId');
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
+                ->prefix('dapodik')
+                ->group(function (): void {
+                    Route::get('/mappings', [DapodikSyncController::class, 'mappings']);
+                    Route::post('/mappings', [DapodikSyncController::class, 'saveMapping']);
+                    Route::get('/jobs', [DapodikSyncController::class, 'jobs']);
+                    Route::post('/imports/students', [DapodikSyncController::class, 'uploadStudentImport']);
+                    Route::post('/jobs/{jobId}/validate', [DapodikSyncController::class, 'validateStudentImport'])->whereNumber('jobId');
+                    Route::post('/jobs/{jobId}/apply', [DapodikSyncController::class, 'applyStudentImport'])->whereNumber('jobId');
+                    Route::get('/exports/students', [DapodikSyncController::class, 'exportStudents']);
+                });
+
+            Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
+                ->prefix('integrations/whatsapp')
+                ->group(function (): void {
+                    Route::get('/config', [IntegrationController::class, 'whatsappConfig']);
+                    Route::put('/config', [IntegrationController::class, 'configureWhatsapp']);
+                    Route::post('/verify', [IntegrationController::class, 'verifyWhatsapp']);
+                    Route::post('/templates', [IntegrationController::class, 'createWhatsappTemplate']);
+                    Route::post('/templates/{templateId}/approve', [IntegrationController::class, 'approveWhatsappTemplate'])->whereNumber('templateId');
+                    Route::post('/messages', [IntegrationController::class, 'enqueueWhatsapp']);
+                    Route::get('/outbox', [IntegrationController::class, 'outbox']);
+                });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_treasurer')
                 ->prefix('finance')
@@ -164,6 +225,7 @@ Route::prefix('v1')->group(function (): void {
                 ->prefix('student-portal')
                 ->group(function (): void {
                     Route::get('/profile', [StudentPortalController::class, 'profile']);
+                    Route::get('/report-cards', [ReportCardPortalController::class, 'student']);
                     Route::get('/attendance', [StudentPortalController::class, 'attendance']);
                     Route::get('/grades', [StudentPortalController::class, 'grades']);
                     Route::get('/schedule', [StudentPortalController::class, 'schedule']);
@@ -175,6 +237,7 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/children', [ParentPortalController::class, 'children']);
                     Route::get('/children/{studentId}/attendance', [ParentPortalController::class, 'attendance'])->whereNumber('studentId');
                     Route::get('/children/{studentId}/grades', [ParentPortalController::class, 'grades'])->whereNumber('studentId');
+                    Route::get('/children/{studentId}/report-cards', [ReportCardPortalController::class, 'guardian'])->whereNumber('studentId');
                     Route::post('/children/{studentId}/absence-requests', [ParentPortalController::class, 'requestAbsence'])->whereNumber('studentId');
                 });
 

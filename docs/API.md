@@ -1,54 +1,88 @@
 # SIASMK API Overview
 
-Base path: `/api/v1`. JSON is used for request and response bodies. Protected routes require `Authorization: Bearer <token>`. School routes also require `X-Tenant-Slug: <school-slug>`; this header only selects a tenant. The API verifies the authenticated user's active membership in the platform database before opening the isolated school database.
+Base path: `/api/v1`. Protected routes require `Authorization: Bearer <token>`. School routes also require `X-Tenant-Slug: <school-slug>`. The slug selects a tenant only; the API verifies active membership in the platform database before opening the school's isolated database.
 
-## Authentication
+## Authentication and platform
 
-- `POST /auth/login` — `identifier` (username or email), `password`, optional `device_name`.
-- `GET /auth/me` — current authenticated user.
-- `POST /auth/logout` — revoke current Sanctum token.
-- `GET /school/context` — verified active school context.
+- `POST /auth/login` — `identifier` (username/email), `password`, optional `device_name`.
+- `GET /auth/me`, `POST /auth/logout`, `GET /school/context`.
+- `GET /platform/status` — platform administrator only.
+- `POST /school/portal/claim` — authenticated user claims a single-use school invitation using `X-Tenant-Slug`.
 
-## School setup and academic master data
+## School setup and academic core
 
 - `GET /school/profile`, `PUT /school/profile`.
-- `GET|POST /school/academic/{resource}`.
-- `GET|PUT|PATCH|DELETE /school/academic/{resource}/{id}`.
+- `GET|POST /school/academic/{resource}`; `GET|PUT|PATCH|DELETE /school/academic/{resource}/{id}`.
+- Resources: `organization-units`, `study-programs`, `academic-years`, `semesters`, `subjects`, `rooms`, `classes`, `calendar-events`.
+- Curriculum: `GET|POST /school/curriculum`, `POST /school/curriculum/{id}/submit|review|activate`. Review order is Vice Principal Curriculum then Principal.
+- Timetable: `GET|POST /school/schedule`, `PATCH /school/schedule/{id}`, `POST /school/schedule/{id}/publish|unpublish`, `DELETE /school/schedule/{id}`.
+- Staff assignments: `GET|POST /school/staff-assignments`, `DELETE /school/staff-assignments/{id}`.
+- Report cards: `GET|POST /school/report-cards`, `GET /school/report-cards/{id}`, `POST /school/report-cards/generate`, `POST /school/report-cards/{id}/submit|review|approve|publish`.
 
-Supported resource names: `organization-units`, `study-programs`, `academic-years`, `semesters`, `subjects`, `rooms`, `classes`, `calendar-events`.
-
-Curriculum endpoints: `GET|POST /school/curriculum`, `POST /school/curriculum/{id}/submit`, `POST /school/curriculum/{id}/review`, `POST /school/curriculum/{id}/activate`. Review order is Vice Principal Curriculum then Principal.
-
-## People, PPDB and lifecycle
+## People, PPDB and student lifecycle
 
 - `GET|POST /school/students`, `GET /school/students/{id}`, `PATCH /school/students/{id}`.
 - `POST /school/students/{id}/enrollments`, `POST /school/students/{id}/guardians`.
 - `GET|POST /school/staff`.
 - `GET|POST /school/admission/periods`, `PATCH /school/admission/periods/{id}/status`.
 - `GET|POST /school/admission/applications`, `POST /school/admission/applications/{id}/review`.
-- `POST /school/students/{id}/promotion-cases`, `POST /school/promotion-cases/{id}/review`.
+- `POST /school/students/{id}/promotion-cases`, `POST /school/promotion-cases/{id}/review`. Approval order is Homeroom Teacher → Vice Principal Curriculum → Principal.
 - `GET|POST /school/student-transfers`, `POST /school/student-transfers/{id}/review`.
 - `GET|POST /school/graduation-records`, `POST /school/graduation-records/{id}/approve`.
 
-## Scheduling, attendance and assessment
+## Attendance, assessment and portals
 
-- `GET|POST /school/staff-assignments`, `DELETE /school/staff-assignments/{id}`.
-- `GET|POST /school/schedule`, `PATCH /school/schedule/{id}`, `POST /school/schedule/{id}/publish`, `POST /school/schedule/{id}/unpublish`, `DELETE /school/schedule/{id}`.
-- `GET|POST /school/attendance/sessions`, `POST /school/attendance/sessions/{id}/qr`, `POST /school/attendance/sessions/{id}/records`, `POST /school/attendance/sessions/{id}/close`.
-- `POST /school/attendance/qr/check-in` — student self-check-in using verified student account, short-lived token, enrollment validation and optional GPS-radius signal.
-- `GET|POST /school/assessments`, `GET|POST /school/assessment-components`, `POST /school/assessments/{id}/publish`, `POST /school/assessments/{id}/scores`, `POST /school/assessments/{id}/lock-grades`.
-- `POST /school/grade-scores/{id}/change-requests`, `POST /school/grade-change-requests/{id}/review`.
-- `GET /school/absence-requests`, `POST /school/absence-requests/{id}/review`.
+- Attendance: `GET|POST /school/attendance/sessions`, `POST /school/attendance/sessions/{id}/qr|records|close`, `POST /school/attendance/qr/check-in`.
+- Assessment: `GET|POST /school/assessments`, `GET|POST /school/assessment-components`, `POST /school/assessments/{id}/publish|scores|lock-grades`, `POST /school/grade-scores/{id}/change-requests`, `POST /school/grade-change-requests/{id}/review`.
+- Absence: `GET /school/absence-requests`, `POST /school/absence-requests/{id}/review`.
+- Student portal: `GET /school/student-portal/profile|report-cards|attendance|grades|schedule`.
+- Guardian portal: `GET /school/parent-portal/children`, `GET /school/parent-portal/children/{studentId}/attendance|grades|report-cards`, `POST /school/parent-portal/children/{studentId}/absence-requests`.
+- Portal invitations: `POST /school/portal/invitations`; claims use the single-use token.
 
-## Student and guardian portals
+## Finance and accounting
 
-- Student: `GET /school/student-portal/profile|attendance|grades|schedule`.
-- Guardian: `GET /school/parent-portal/children`, `GET /school/parent-portal/children/{studentId}/attendance|grades`, `POST /school/parent-portal/children/{studentId}/absence-requests`.
-- School staff creates a single-use invitation at `POST /school/portal/invitations`.
-- An invited account claims it at `POST /school/portal/claim` using `X-Tenant-Slug` and the invitation token. The claim endpoint intentionally does not require an existing school membership; the one-time invitation is the authorization proof.
+- `GET|POST /school/finance/accounts`.
+- `GET|POST /school/finance/fiscal-periods`, `POST /school/finance/fiscal-periods/{id}/close`.
+- `GET|POST /school/finance/journal-entries`, `POST /school/finance/journal-entries/{id}/lines|post`.
+- `GET|POST /school/finance/invoices`, `POST /school/finance/payments`.
+- `POST /school/finance/payments/{id}/refunds`, `POST /school/finance/refunds/{id}/review`.
+- Signed provider callbacks: `POST /webhooks/payments/{provider}` with `X-Payment-Signature`. Current implementation has manual payment recording and a generic webhook receiver; provider checkout adapters are still pending.
 
-## Authorization notes
+## HR, assets, TU and library
 
-Roles are enforced on the server. Student and guardian endpoints require verified account-to-person mappings. Guardian data is returned only for verified guardian relationships with portal access enabled. Teacher operations are checked against active staff-to-class/subject assignments. Sensitive mutations write central platform audit events.
+- HR: `GET|POST /school/hr/contracts`, `GET|POST /school/hr/leave-requests`, `POST /school/hr/leave-requests/{id}/review`, `GET|POST /school/hr/payroll-periods`, `GET|POST /school/hr/payroll-runs`, `POST /school/hr/payroll-runs/{id}/submit|approve|paid`. Payroll additions/deductions are manually supplied; PPh21/BPJS calculations are not integrated.
+- Assets: `GET|POST /school/assets`, `POST /school/assets/categories`, `POST /school/assets/{id}/assignments`, `POST /school/assets/assignments/{id}/return`, `POST /school/assets/{id}/maintenance`.
+- Inventory: `GET|POST /school/inventory/items`, `POST /school/inventory/items/{id}/transactions`, `GET|POST /school/inventory/procurement-requests`, `POST /school/inventory/procurement-requests/{id}/review`.
+- TU: `GET|POST /school/office/correspondence`, `GET|POST /school/office/retention-policies`, `GET /school/office/archive-documents`, `POST /school/office/archive-documents` (multipart file upload), `GET /school/office/archive-documents/{id}/download`, `POST /school/office/legal-holds`, `POST /school/office/legal-holds/{id}/release`. Current archive storage is private local disk; S3 and malware scanning remain pending.
+- Library: `GET|POST /school/library/books`, `POST /school/library/books/{id}/copies`, `GET|POST /school/library/loans`, `POST /school/library/loans/{id}/return`.
 
-This is an evolving API contract. Endpoints for finance, HR/payroll, assets, correspondence, library, Dapodik and WhatsApp are not implemented yet.
+## Privacy and security operations
+
+- `GET|POST /school/privacy/consents`, `POST /school/privacy/consents/{id}/withdraw`.
+- `GET|POST /school/privacy/data-subject-requests`, `POST /school/privacy/data-subject-requests/{id}/update`.
+- `GET|POST /school/privacy/security-incidents`, `PATCH /school/privacy/security-incidents/{id}`.
+- WhatsApp opt-in: `GET|POST /school/privacy/whatsapp-consents`, `POST /school/privacy/whatsapp-consents/{id}/withdraw`.
+
+## WhatsApp Business Cloud API
+
+Each school configures its own encrypted credentials:
+- `GET|PUT /school/integrations/whatsapp/config`
+- `POST /school/integrations/whatsapp/verify`
+- `POST /school/integrations/whatsapp/templates`, `POST /school/integrations/whatsapp/templates/{id}/approve` (after approval in Meta Business Manager)
+- `POST /school/integrations/whatsapp/messages`, `GET /school/integrations/whatsapp/outbox`
+- Meta webhook: `GET|POST /webhooks/whatsapp/{tenantSlug}`; webhook POST is verified using the configured Meta App Secret.
+Sending requires active opt-in for the recipient and purpose, an approved template, and a verified integration. Configure the Meta webhook callback URL with the school's slug.
+
+## Dapodik file exchange adapter
+
+- `GET|POST /school/dapodik/mappings`
+- `GET /school/dapodik/jobs`
+- `POST /school/dapodik/imports/students` (CSV upload)
+- `POST /school/dapodik/jobs/{id}/validate|apply`
+- `GET /school/dapodik/exports/students` (CSV download)
+
+The adapter uses administrator-configured field mappings and respects field ownership when applying imports. It is a generic CSV exchange/staging adapter, not a direct Dapodik API or a certified parser for every official Dapodik export format. Validate mappings against the school's actual official export package before operational use.
+
+## Authorization and production caveats
+
+Roles are enforced server-side. Student and guardian data requires verified account-to-person mappings. Teacher operations require active class/subject assignments. Sensitive mutations write platform audit events. The current implementation is a development foundation; production readiness still requires full automated authorization coverage, MFA, S3/malware scanning, backup/restore tests, accessibility review, security testing, monitoring and formal acceptance.
