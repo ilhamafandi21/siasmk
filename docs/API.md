@@ -39,6 +39,18 @@ Base path: `/api/v1`. Protected routes require `Authorization: Bearer <token>`. 
 - Guardian portal: `GET /school/parent-portal/children`, `GET /school/parent-portal/children/{studentId}/attendance|grades|report-cards`, `POST /school/parent-portal/children/{studentId}/absence-requests`.
 - Portal invitations: `POST /school/portal/invitations`; claims use the single-use token.
 
+## Learning, assessment and vocational SMK
+
+- Assignments: `GET|POST /school/learning/assignments`, `POST /school/learning/assignments/{id}/publish`, `GET /school/learning/assignments/{id}/submissions`, `POST /school/learning/submissions/{id}/grade`.
+- Question banks: `GET|POST /school/learning/question-banks`, `POST /school/learning/question-banks/{id}/questions`.
+- Exams: `GET|POST /school/learning/exams`, `POST /school/learning/exams/{id}/publish`, `POST /school/learning/exam-answers/{id}/grade`.
+- Student exam flow: `GET /school/student-portal/assignments|exams`, `POST /school/student-portal/assignments/{id}/submit`, `POST /school/student-portal/exams/{id}/start`, `POST /school/student-portal/exam-attempts/{id}/answers|submit`.
+- Remedial/enrichment: `POST /school/learning/remedial|enrichment`.
+- PKL/UKK: `GET|POST /school/pkl/placements`, `POST /school/pkl/placements/{id}/evaluations`, `POST /school/ukk-assessments`.
+- Portfolio/certification: `GET|POST /school/portfolio/items`, `POST /school/portfolio/items/{id}/review`, `GET|POST /school/certifications`.
+
+The learning and vocational APIs have an initial implementation, including assignment publication/submission, question bank creation, exam snapshots and attempts, objective auto-marking, manual essay grading, remedial/enrichment records, PKL evaluation, UKK records, portfolio review and certification records. The teacher scope is enforced against active class/subject assignments; school leadership roles have broader school-level access. These workflows still require dedicated feature tests, full user-interface coverage, and operational acceptance before being treated as complete.
+
 ## Finance and accounting
 
 - `GET|POST /school/finance/accounts`.

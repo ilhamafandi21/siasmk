@@ -32,7 +32,7 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Attendance sessions, expiring QR, duplicate check-in prevention, optional GPS-radius signal, manual attendance and absence approval.
 - [x] Assessment setup, score entry, grade locking and audited grade-change requests.
 - [x] Verified student and guardian portals.
-- [ ] Question bank, online/offline exams, assignments, remedial/enrichment, PKL/UKK/PjBL, portfolio and certification workflows.
+- [~] Initial backend migrations, APIs and web screens for assignments, question banks, exams, objective/essay grading, remedial/enrichment, PKL evaluation, UKK, portfolio review and certifications are present. Dedicated feature tests, offline exam handling, PjBL evidence workflows and full portal UX remain outstanding.
 - [ ] More detailed report-card grading scales, comments, printable documents and notification delivery.
 
 ## R4 — Administration and operations (partial)
