@@ -45,6 +45,7 @@ final class ResolveTenant
         try {
             $this->connections->connect($tenant);
             $this->context->set($tenant);
+            $request->attributes->set('siasmk.tenant_membership_id', $membership->id);
 
             return $next($request);
         } finally {
