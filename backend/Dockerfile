@@ -7,6 +7,8 @@ FROM php:8.3-cli-alpine
 RUN apk add --no-cache icu-libs libpq libzip oniguruma \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libzip-dev oniguruma-dev \
     && docker-php-ext-install intl mbstring pdo_pgsql opcache zip \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
     && apk del .build-deps
 WORKDIR /var/www/html
 COPY --from=vendor /app/vendor ./vendor
