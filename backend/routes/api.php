@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PasswordRecoveryController;
 use App\Http\Controllers\Api\School\AcademicResourceController;
 use App\Http\Controllers\Api\School\AbsenceRequestController;
 use App\Http\Controllers\Api\School\AdmissionController;

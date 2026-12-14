@@ -67,7 +67,7 @@ final class PasswordRecoveryController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (!$record || !$record->created_at || now()->diffInSeconds($record->created_at) > 3600
+            if (!$record || !$record->created_at || now()->subHour()->greaterThan($record->created_at)
                 || !Hash::check($validated['token'], $record->token)) {
                 return 'invalid';
             }
