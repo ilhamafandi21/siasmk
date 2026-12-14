@@ -42,3 +42,8 @@ Each tenant has its own `role_permission_overrides` table. Only an active `schoo
 - `PUT /api/v1/school/access-control/role-permissions/{roleKey}/{permissionKey}` with JSON `{"granted": true|false}`
 
 An override replaces the configured default for that role/permission pair. Grants from another active role remain additive. Every change is written to the platform audit event stream with the tenant ID and actor. The permission catalogue is intentionally code-defined; administrators can only configure known roles and permission keys. This endpoint is API-ready; a dedicated administration UI and automated route-level matrix tests remain outstanding.
+
+
+## Deployment note
+
+After deploying the tenant permission override migration, run `php artisan siasmk:tenant-migrate` for all active schools before enabling the new permission checks. Review command output and confirm every active tenant migrated successfully. New tenants receive the table automatically during provisioning.

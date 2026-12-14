@@ -39,4 +39,31 @@ class SchoolPermissionTest extends TestCase
         $this->assertFalse(SchoolPermission::allows(['unknown_role'], 'finance.journals.post'));
         $this->assertFalse(SchoolPermission::allows(['school_administrator'], 'system.root_access'));
     }
+    public function test_tenant_override_can_revoke_a_default_administrator_permission(): void
+    {
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            ['school_administrator'],
+            'finance.payments.record',
+            ['school_administrator' => false]
+        ));
+    }
+
+    public function test_tenant_override_can_grant_a_catalogued_permission_to_a_role(): void
+    {
+        $this->assertTrue(SchoolPermission::allowsWithOverrides(
+            ['teacher'],
+            'finance.reports.view',
+            ['teacher' => true]
+        ));
+    }
+
+    public function test_an_explicit_deny_for_one_role_does_not_cancel_another_role_grant(): void
+    {
+        $this->assertTrue(SchoolPermission::allowsWithOverrides(
+            ['school_administrator', 'school_treasurer'],
+            'finance.journals.post',
+            ['school_administrator' => false]
+        ));
+    }
+
 }

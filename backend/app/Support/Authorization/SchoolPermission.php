@@ -20,6 +20,26 @@ final class SchoolPermission
             return false;
         }
 
+        $overrides = DB::connection('tenant')
+            ->table('role_permission_overrides')
+            ->whereIn('role_key', array_unique($roles))
+            ->where('permission_key', $permission)
+            ->pluck('is_granted', 'role_key')
+            ->all();
+
+        return self::allowsWithOverrides($roles, $permission, $overrides);
+    }
+
+    /**
+     * @param array<int, string> $roles
+     * @param array<string, bool|int|string> $overrides Role key to explicit grant/deny.
+     */
+    public static function allowsWithOverrides(array $roles, string $permission, array $overrides): bool
+    {
+        if (! in_array($permission, config('school_permissions.catalog', []), true)) {
+            return false;
+        }
+
         $defaults = config('school_permissions.roles', []);
 
         foreach (array_unique($roles) as $role) {
@@ -27,14 +47,8 @@ final class SchoolPermission
                 continue;
             }
 
-            $override = DB::connection('tenant')
-                ->table('role_permission_overrides')
-                ->where('role_key', $role)
-                ->where('permission_key', $permission)
-                ->value('is_granted');
-
-            if ($override !== null) {
-                if ((bool) $override) {
+            if (array_key_exists($role, $overrides)) {
+                if (filter_var($overrides[$role], FILTER_VALIDATE_BOOLEAN)) {
                     return true;
                 }
 

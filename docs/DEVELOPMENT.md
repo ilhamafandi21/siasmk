@@ -92,6 +92,14 @@ Or migrate one tenant by its registry ID:
 docker compose exec api php artisan siasmk:tenant-migrate --tenant=1
 ```
 
+After deploying a release that adds or changes tenant migrations, run the tenant migration command before using the new feature. For the role-permission override release, this creates the per-school `role_permission_overrides` table:
+
+```powershell
+docker compose exec api php artisan siasmk:tenant-migrate
+```
+
+The command iterates active tenants and reports failures; verify its exit code and logs before reopening application traffic.
+
 ## Authentication API
 
 - `POST /api/v1/auth/login` with `identifier` (username or email), `password`, optional `device_name`, and `mfa_code` when MFA is enabled.
