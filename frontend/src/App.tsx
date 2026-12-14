@@ -238,6 +238,7 @@ function App() {
         <label>Kode MFA (jika diaktifkan)<input value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={32} placeholder="6 digit / recovery code" /></label>
         <button disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
       </form>
+      <PasswordRecoveryPanel onNotice={setNotice} />
       {notice && <p className="notice error">{notice}</p>}
       <p className="footnote">API: {health === 'online' ? 'Terhubung' : health === 'checking' ? 'Memeriksa…' : 'Tidak tersedia'}</p>
       <details className="registration-details"><summary>Daftarkan sekolah baru</summary><SchoolRegistrationForm onNotice={setNotice} /></details>
@@ -431,6 +432,59 @@ function SchoolRegistrationForm({ onNotice }: { onNotice: (message: string) => v
   </form>;
 }
 
+
+
+function PasswordRecoveryPanel({ onNotice }: { onNotice: (message: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [token, setToken] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [stage, setStage] = useState<'request' | 'reset'>('request');
+  const [busy, setBusy] = useState(false);
+
+  async function requestReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true);
+    try {
+      const result = await api<{ message: string }>('/auth/password/forgot', { method: 'POST', body: { email } });
+      onNotice(result.message + ' Jika email terdaftar, periksa kotak masuk dan folder spam.');
+      setStage('reset');
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function resetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true);
+    try {
+      const result = await api<{ message: string }>('/auth/password/reset', {
+        method: 'POST',
+        body: { email, token, password, password_confirmation: confirmation },
+      });
+      onNotice(result.message);
+      setToken(''); setPassword(''); setConfirmation(''); setStage('request'); setOpen(false);
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="password-recovery">
+    <button type="button" className="text-button" onClick={() => setOpen((value) => !value)}>Lupa password?</button>
+    {open && <section className="inline-form">
+      <h3>Pemulihan password</h3>
+      {stage === 'request' ? <form className="form-stack" onSubmit={requestReset}>
+        <p className="muted">Masukkan email akun. Jika terdaftar, kode pemulihan akan dikirim ke email tersebut.</p>
+        <label>Email akun<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></label>
+        <button disabled={busy}>{busy ? 'Mengirim…' : 'Kirim kode pemulihan'}</button>
+      </form> : <form className="form-stack" onSubmit={resetPassword}>
+        <label>Email akun<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label>Kode dari email<input value={token} onChange={(e) => setToken(e.target.value.trim())} minLength={64} maxLength={64} required /></label>
+        <label>Password baru<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={12} required /></label>
+        <label>Ulangi password baru<input type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" minLength={12} required /></label>
+        <button disabled={busy}>{busy ? 'Memproses…' : 'Atur ulang password'}</button>
+        <button type="button" className="secondary-button" onClick={() => setStage('request')}>Kirim kode baru</button>
+      </form>}
+    </section>}
+  </div>;
+}
 
 function AccountSecurityPanel({ token, enabled, onEnabledChange, onNotice }: {
   token: string; enabled: boolean; onEnabledChange: (enabled: boolean) => void; onNotice: (message: string) => void;
