@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { api, ApiError } from './api';
 
 type Membership = { tenant_id: number; school: string; slug: string; role: string };
-type User = { id: number; name: string; username: string; email: string; memberships: Membership[]; platform_roles?: string[] };
+type User = { id: number; name: string; username: string; email: string; memberships: Membership[]; platform_roles?: string[]; mfa_enabled?: boolean };
 type Row = Record<string, unknown>;
 type Page<T> = { data: T[]; current_page?: number; last_page?: number; total?: number };
 type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning' | 'studentLearning';
@@ -63,6 +63,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
   const [claimToken, setClaimToken] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
   const [resource, setResource] = useState<string>('academic-years');
@@ -151,7 +152,7 @@ function App() {
     setBusy(true);
     setNotice('');
     try {
-      const result = await api<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { identifier, password, device_name: 'SIASMK Web' } });
+      const result = await api<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { identifier, password, device_name: 'SIASMK Web', ...(mfaCode ? { mfa_code: mfaCode } : {}) } });
       setToken(result.access_token);
       setUser(result.user);
       sessionStorage.setItem('siasmk_token', result.access_token);
@@ -161,7 +162,7 @@ function App() {
         setTenantSlug(slug);
         sessionStorage.setItem('siasmk_tenant', slug);
       }
-      setPassword('');
+      setPassword(''); setMfaCode('');
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -234,6 +235,7 @@ function App() {
       <form onSubmit={login} className="form-stack">
         <label>Username atau email<input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
+        <label>Kode MFA (jika diaktifkan)<input value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={32} placeholder="6 digit / recovery code" /></label>
         <button disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
       </form>
       {notice && <p className="notice error">{notice}</p>}
@@ -271,7 +273,7 @@ function App() {
       <header className="workspace-header"><div><p className="eyebrow">SISTEM INFORMASI AKADEMIK & MANAJEMEN SMK</p><h1>{navigation.find((item) => item.id === tab)?.label ?? 'Ringkasan'}</h1></div><div className="user-chip">{isPlatformAdmin && <button className="secondary-button" onClick={() => { setTenantSlug(''); sessionStorage.removeItem('siasmk_tenant'); }}>Platform</button>}<span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
 
-      {tab === 'overview' && <section className="welcome-card"><p className="eyebrow">SELAMAT DATANG</p><h2>{user.name}</h2><p>Anda sedang mengakses <strong>{activeMembership.school}</strong>. Data operasional sekolah dipisahkan pada database khusus sekolah ini.</p><div className="overview-stats"><div><small>Peran aktif</small><strong>{roles.map((role) => roleLabels[role] ?? role).join(', ')}</strong></div><div><small>Status API</small><strong>{health === 'online' ? 'Terhubung' : 'Memeriksa'}</strong></div><div><small>Isolasi data</small><strong>Database per sekolah</strong></div></div></section>}
+      {tab === 'overview' && <><section className="welcome-card"><p className="eyebrow">SELAMAT DATANG</p><h2>{user.name}</h2><p>Anda sedang mengakses <strong>{activeMembership.school}</strong>. Data operasional sekolah dipisahkan pada database khusus sekolah ini.</p><div className="overview-stats"><div><small>Peran aktif</small><strong>{roles.map((role) => roleLabels[role] ?? role).join(', ')}</strong></div><div><small>Status API</small><strong>{health === 'online' ? 'Terhubung' : 'Memeriksa'}</strong></div><div><small>Isolasi data</small><strong>Database per sekolah</strong></div></div></section><AccountSecurityPanel token={token} enabled={!!user.mfa_enabled} onEnabledChange={(enabled) => { const updated = { ...user, mfa_enabled: enabled }; setUser(updated); sessionStorage.setItem('siasmk_user', JSON.stringify(updated)); }} onNotice={setNotice} /></>}
 
       {tab === 'academic' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}>{academicResources.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select><input placeholder="Cari data…" value={search} onChange={(e) => setSearch(e.target.value)} /><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{roles.some((role) => ['school_administrator', 'principal', 'vice_principal_curriculum'].includes(role)) && <ResourceForm resource={resource} busy={busy} onSubmit={(body) => void submitJson(`/school/academic/${resource}`, body)} />}</section>}
 
@@ -427,6 +429,70 @@ function SchoolRegistrationForm({ onNotice }: { onNotice: (message: string) => v
     <label>Catatan (opsional)<textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={3000} /></label>
     <button disabled={busy}>{busy ? 'Mengirim…' : 'Kirim permohonan'}</button>
   </form>;
+}
+
+
+function AccountSecurityPanel({ token, enabled, onEnabledChange, onNotice }: {
+  token: string; enabled: boolean; onEnabledChange: (enabled: boolean) => void; onNotice: (message: string) => void;
+}) {
+  const [secret, setSecret] = useState('');
+  const [otpUri, setOtpUri] = useState('');
+  const [confirmCode, setConfirmCode] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [disableCode, setDisableCode] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function startSetup() {
+    setBusy(true);
+    try {
+      const result = await api<{ secret: string; otpauth_uri: string }>('/auth/mfa/setup', { method: 'POST', token, body: {} });
+      setSecret(result.secret); setOtpUri(result.otpauth_uri);
+      onNotice('Secret MFA dibuat. Tambahkan ke aplikasi authenticator lalu konfirmasi kode enam digit.');
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmSetup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true);
+    try {
+      const result = await api<{ recovery_codes: string[] }>('/auth/mfa/confirm', { method: 'POST', token, body: { code: confirmCode } });
+      setRecoveryCodes(result.recovery_codes); onEnabledChange(true); setSecret(''); setOtpUri(''); setConfirmCode('');
+      onNotice('MFA aktif. Simpan recovery codes; kode hanya ditampilkan sekali.');
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function disable(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true);
+    try {
+      await api('/auth/mfa/disable', { method: 'POST', token, body: { current_password: currentPassword, code: disableCode } });
+      onEnabledChange(false); setCurrentPassword(''); setDisableCode(''); setRecoveryCodes([]);
+      onNotice('MFA berhasil dinonaktifkan.');
+    } catch (error) { onNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="data-panel">
+    <div className="panel-toolbar"><div><p className="eyebrow">KEAMANAN AKUN</p><h2>Autentikasi dua faktor (MFA)</h2></div><strong>{enabled ? 'Aktif' : 'Belum aktif'}</strong></div>
+    <p className="muted">MFA meminta kode authenticator saat login. Gunakan aplikasi TOTP seperti Google Authenticator, Microsoft Authenticator, atau 1Password.</p>
+    {enabled ? <form className="inline-form" onSubmit={disable}>
+      <h3>Nonaktifkan MFA</h3>
+      <label>Password saat ini<input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></label>
+      <label>Kode authenticator / recovery<input value={disableCode} onChange={(e) => setDisableCode(e.target.value)} required maxLength={32} /></label>
+      <button className="secondary-button" disabled={busy}>Nonaktifkan MFA</button>
+    </form> : <>
+      {!secret ? <button disabled={busy} onClick={() => void startSetup()}>Mulai konfigurasi MFA</button> : <form className="inline-form" onSubmit={confirmSetup}>
+        <h3>Tambahkan akun ke aplikasi authenticator</h3>
+        <p>Masukkan secret berikut secara manual pada aplikasi authenticator:</p>
+        <code className="secret-code">{secret}</code>
+        <details><summary>Tampilkan otpauth URI</summary><code className="secret-code">{otpUri}</code></details>
+        <label>Kode enam digit<input value={confirmCode} onChange={(e) => setConfirmCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></label>
+        <button disabled={busy || confirmCode.length !== 6}>Verifikasi dan aktifkan MFA</button>
+      </form>}
+    </>}
+    {recoveryCodes.length > 0 && <div className="notice"><strong>Recovery codes — simpan sekarang</strong><p>Setiap kode hanya dapat digunakan satu kali.</p><ul>{recoveryCodes.map((code) => <li key={code}><code>{code}</code></li>)}</ul><button className="secondary-button" onClick={() => setRecoveryCodes([])}>Saya sudah menyimpannya</button></div>}
+  </section>;
 }
 
 function StudentLearningPanel({ token, tenantSlug, resource, rows, busy, onRefresh, onNotice, onResourceChange }: {
