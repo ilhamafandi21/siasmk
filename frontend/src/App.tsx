@@ -6,7 +6,7 @@ type Membership = { tenant_id: number; school: string; slug: string; role: strin
 type User = { id: number; name: string; username: string; email: string; memberships: Membership[] };
 type Row = Record<string, unknown>;
 type Page<T> = { data: T[]; current_page?: number; last_page?: number; total?: number };
-type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal';
+type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik';
 
 const academicResources = [
   ['academic-years', 'Tahun Ajaran'], ['semesters', 'Semester'], ['study-programs', 'Program Keahlian'],
@@ -32,6 +32,15 @@ const navigation: { id: Tab; label: string; roles?: string[] }[] = [
   { id: 'schedule', label: 'Jadwal', roles: ['school_administrator', 'principal', 'vice_principal_curriculum', 'teacher', 'homeroom_teacher', 'student'] },
   { id: 'admission', label: 'PPDB', roles: ['school_administrator', 'principal', 'school_tu'] },
   { id: 'portal', label: 'Portal', roles: ['student', 'parent_guardian'] },
+  { id: 'reportCards', label: 'Rapor', roles: ['school_administrator', 'principal', 'vice_principal_curriculum', 'homeroom_teacher', 'student'] },
+  { id: 'finance', label: 'Keuangan', roles: ['school_administrator', 'principal', 'school_treasurer'] },
+  { id: 'hr', label: 'SDM & Payroll', roles: ['school_administrator', 'principal', 'school_tu', 'school_treasurer'] },
+  { id: 'assets', label: 'Aset & Inventaris', roles: ['school_administrator', 'principal', 'school_tu', 'school_treasurer'] },
+  { id: 'office', label: 'Tata Usaha & Arsip', roles: ['school_administrator', 'principal', 'school_tu'] },
+  { id: 'library', label: 'Perpustakaan', roles: ['school_administrator', 'principal', 'school_tu'] },
+  { id: 'privacy', label: 'Privasi & Keamanan', roles: ['school_administrator', 'principal'] },
+  { id: 'integrations', label: 'Integrasi WhatsApp', roles: ['school_administrator', 'principal', 'school_tu'] },
+  { id: 'dapodik', label: 'Dapodik', roles: ['school_administrator', 'principal', 'school_tu'] },
 ];
 
 function errorMessage(error: unknown): string {
@@ -79,6 +88,15 @@ function App() {
       if (tab === 'schedule') path = roles.includes('student') ? '/school/student-portal/schedule' : '/school/schedule';
       if (tab === 'admission') path = '/school/admission/periods';
       if (tab === 'portal') path = roles.includes('parent_guardian') ? '/school/parent-portal/children' : '/school/student-portal/profile';
+      if (tab === 'reportCards') path = roles.includes('student') ? '/school/student-portal/report-cards' : roles.includes('parent_guardian') ? '/school/parent-portal/children' : '/school/report-cards';
+      if (tab === 'finance') path = '/school/finance/' + resource;
+      if (tab === 'hr') path = '/school/hr/' + resource;
+      if (tab === 'assets') path = resource === 'assets' ? '/school/assets' : resource === 'inventory-items' ? '/school/inventory/items' : '/school/inventory/procurement-requests';
+      if (tab === 'office') path = resource === 'archive-documents' ? '/school/office/archive-documents' : '/school/office/correspondence';
+      if (tab === 'library') path = resource === 'loans' ? '/school/library/loans' : '/school/library/books';
+      if (tab === 'privacy') path = resource === 'incidents' ? '/school/privacy/security-incidents' : resource === 'requests' ? '/school/privacy/data-subject-requests' : '/school/privacy/consents';
+      if (tab === 'integrations') path = '/school/integrations/whatsapp/outbox';
+      if (tab === 'dapodik') path = '/school/dapodik/jobs';
       if (!path) { setRows([]); setBusy(false); return; }
       const result = await api<Page<Row> | { data: Row[] } | Row>(path + (search ? `?search=${encodeURIComponent(search)}` : ''), { token, tenantSlug });
       if ('data' in result && Array.isArray(result.data)) setRows(result.data);
@@ -92,6 +110,15 @@ function App() {
   }, [token, tenantSlug, tab, resource, search, roles]);
 
   useEffect(() => { void loadData(); }, [loadData]);
+
+  useEffect(() => {
+    const defaults: Partial<Record<Tab, string>> = {
+      academic: 'academic-years', finance: 'accounts', hr: 'contracts',
+      assets: 'assets', office: 'correspondence', library: 'books',
+      privacy: 'consents', integrations: 'outbox', dapodik: 'jobs',
+    };
+    if (defaults[tab]) setResource(defaults[tab]!);
+  }, [tab]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -138,12 +165,23 @@ function App() {
     setToken(null); setUser(null); setTenantSlug(''); setRows([]);
   }
 
-  async function submitJson(path: string, body: Row) {
+  async function submitJson(path: string, body: Row, method: string = 'POST') {
+    if (!token || !tenantSlug) return;
+    setBusy(true); setNotice('');
+    try {
+      await api(path, { method, token, tenantSlug, body });
+      setNotice('Data berhasil disimpan.');
+      await loadData();
+    } catch (error) { setNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function submitFile(path: string, body: FormData) {
     if (!token || !tenantSlug) return;
     setBusy(true); setNotice('');
     try {
       await api(path, { method: 'POST', token, tenantSlug, body });
-      setNotice('Data berhasil disimpan.');
+      setNotice('File berhasil diunggah dan tercatat.');
       await loadData();
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
@@ -221,10 +259,75 @@ function App() {
 
       {tab === 'admission' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang PPDB</button></div><DataTable rows={rows} busy={busy} /><SimpleForm title="Buat periode PPDB" fields={['name|Nama periode','academic_year_id|ID tahun ajaran|number','opens_on|Tanggal buka|date','closes_on|Tanggal tutup|date','selection_method|Metode (manual/score/quota/affirmation)']} onSubmit={(body) => void submitJson('/school/admission/periods', body)} busy={busy} /></section>}
 
+      {tab === 'reportCards' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang rapor</button></div><DataTable rows={rows} busy={busy} />{!isStudent && !isParent && <SimpleForm title="Generate rapor kelas" fields={['academic_class_id|ID kelas|number','semester_id|ID semester|number','homeroom_note|Catatan wali kelas']} onSubmit={(body) => void submitJson('/school/report-cards/generate', body)} busy={busy} />}</section>}
+
+      {tab === 'finance' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="accounts">Chart of Accounts</option><option value="fiscal-periods">Periode Fiskal</option><option value="journal-entries">Jurnal</option><option value="invoices">Tagihan Siswa</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'accounts' && <SimpleForm title="Tambah akun" fields={['code|Kode akun','name|Nama akun','account_type|Tipe (asset/liability/equity/revenue/expense)','normal_balance|Saldo normal (debit/credit)']} onSubmit={(body) => void submitJson('/school/finance/accounts', body)} busy={busy} />}{resource === 'fiscal-periods' && <SimpleForm title="Buat periode fiskal" fields={['name|Nama periode','starts_on|Mulai|date','ends_on|Selesai|date']} onSubmit={(body) => void submitJson('/school/finance/fiscal-periods', body)} busy={busy} />}{resource === 'journal-entries' && <SimpleForm title="Buat jurnal draft" fields={['fiscal_period_id|ID periode fiskal|number','entry_number|Nomor jurnal','entry_date|Tanggal|date','description|Keterangan']} onSubmit={(body) => void submitJson('/school/finance/journal-entries', body)} busy={busy} />}</section>}
+
+      {tab === 'hr' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="contracts">Kontrak Pegawai</option><option value="leave-requests">Cuti/Izin</option><option value="payroll-periods">Periode Payroll</option><option value="payroll-runs">Payroll Runs</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'contracts' && <SimpleForm title="Tambah kontrak" fields={['staff_profile_id|ID pegawai|number','contract_type|Jenis (permanent/fixed_term/part_time/contractor)','starts_on|Mulai|date','ends_on|Selesai|date','base_salary|Gaji pokok|number']} onSubmit={(body) => void submitJson('/school/hr/contracts', body)} busy={busy} />}{resource === 'payroll-periods' && <SimpleForm title="Buat periode payroll" fields={['name|Nama periode','starts_on|Mulai|date','ends_on|Selesai|date','payment_date|Tanggal pembayaran|date']} onSubmit={(body) => void submitJson('/school/hr/payroll-periods', body)} busy={busy} />}</section>}
+
+      {tab === 'assets' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="assets">Daftar Aset</option><option value="inventory-items">Item Inventaris</option><option value="procurement-requests">Permintaan Pengadaan</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'assets' && <SimpleForm title="Tambah aset" fields={['asset_tag|Kode aset','asset_category_id|ID kategori|number','name|Nama aset','serial_number|Nomor seri','purchased_on|Tanggal beli|date','purchase_cost|Harga perolehan|number']} onSubmit={(body) => void submitJson('/school/assets', body)} busy={busy} />}{resource === 'inventory-items' && <SimpleForm title="Tambah item inventaris" fields={['sku|SKU','name|Nama item','unit|Satuan','reorder_level|Batas minimum|number','average_unit_cost|Biaya rata-rata|number']} onSubmit={(body) => void submitJson('/school/inventory/items', body)} busy={busy} />}</section>}
+
+      {tab === 'office' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="correspondence">Persuratan</option><option value="archive-documents">Arsip Dokumen</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'correspondence' && <SimpleForm title="Registrasi surat" fields={['direction|Arah (incoming/outgoing)','document_number|Nomor surat','document_date|Tanggal surat|date','subject|Perihal','sender|Pengirim','recipient|Penerima','classification|Klasifikasi (public/internal/confidential/restricted)']} onSubmit={(body) => void submitJson('/school/office/correspondence', body)} busy={busy} />}
+        {resource === 'archive-documents' && <ArchiveUploadForm busy={busy} onSubmit={(form) => void submitFile('/school/office/archive-documents', form)} />}
+      </section>}
+
+      {tab === 'library' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="books">Katalog Buku</option><option value="loans">Peminjaman</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'books' && <SimpleForm title="Tambah buku" fields={['isbn|ISBN','title|Judul buku','authors|Penulis','publisher|Penerbit','publication_year|Tahun terbit|number','category|Kategori']} onSubmit={(body) => void submitJson('/school/library/books', body)} busy={busy} />}</section>}
+
+      {tab === 'privacy' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}><option value="consents">Persetujuan</option><option value="requests">Permintaan Subjek Data</option><option value="incidents">Insiden Keamanan</option></select><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{resource === 'consents' && <SimpleForm title="Catat persetujuan" fields={['subject_type|Subjek (student/guardian/staff)','subject_id|ID subjek|number','consent_type|Jenis persetujuan','purpose|Tujuan','evidence_reference|Referensi bukti']} onSubmit={(body) => void submitJson('/school/privacy/consents', body)} busy={busy} />}{resource === 'incidents' && <SimpleForm title="Catat insiden keamanan" fields={['incident_number|Nomor insiden','severity|Severity (low/medium/high/critical)','incident_type|Jenis insiden','summary|Ringkasan','detected_at|Waktu terdeteksi|datetime-local']} onSubmit={(body) => void submitJson('/school/privacy/security-incidents', body)} busy={busy} />}</section>}
+
+      {tab === 'integrations' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang outbox</button></div><DataTable rows={rows} busy={busy} /><SimpleForm title="Konfigurasi WhatsApp Cloud API" fields={['phone_number_id|Phone Number ID','access_token|Access Token','app_secret|Meta App Secret','verify_token|Webhook Verify Token','api_version|Graph API version (contoh v23.0)']} onSubmit={(body) => void submitJson('/school/integrations/whatsapp/config', body, 'PUT')} busy={busy} /><p className="muted">Setelah konfigurasi, verifikasi koneksi dan buat template yang sudah disetujui di Meta Business Manager. Pengiriman mensyaratkan persetujuan WhatsApp aktif.</p></section>}
+
+      {tab === 'dapodik' && <section className="data-panel"><div className="panel-toolbar"><button className="secondary-button" onClick={() => void loadData()}>Muat ulang pekerjaan sinkronisasi</button></div><DataTable rows={rows} busy={busy} actions={(row) => <>{row.status === 'uploaded' && <button className="small-button" onClick={() => void submitJson(`/school/dapodik/jobs/${Number(row.id)}/validate`, {})}>Validasi</button>}{row.status === 'validated' && <button className="small-button" onClick={() => void submitJson(`/school/dapodik/jobs/${Number(row.id)}/apply`, {})}>Terapkan</button>}</>} /><DapodikUploadForm busy={busy} onSubmit={(form) => void submitFile('/school/dapodik/imports/students', form)} /><SimpleForm title="Tambah mapping kolom siswa" fields={['local_field|Field SIASMK (student_number/full_name/national_student_number/gender/birth_date)','dapodik_field|Nama kolom file Dapodik','owner_system|Pemilik data (dapodik/siasmk)']} onSubmit={(body) => void submitJson('/school/dapodik/mappings', body)} busy={busy} /><p className="muted">Adapter saat ini menggunakan CSV dengan mapping yang dikonfigurasi. Cocokkan format dengan file resmi Dapodik sekolah sebelum impor operasional.</p></section>}
+
       {tab === 'portal' && <section className="data-panel"><DataTable rows={rows} busy={busy} /><p className="muted">{isParent ? 'Data anak hanya ditampilkan jika hubungan wali diverifikasi dan akses portal diaktifkan sekolah.' : 'Portal siswa menampilkan data milik akun siswa yang telah diverifikasi.'}</p></section>}
       <footer className="app-footer"><span>SIASMK · Development build</span><span>Data sekolah terisolasi · Hak akses berbasis peran</span></footer>
     </main>
   </div>;
+}
+
+
+function ArchiveUploadForm({ busy, onSubmit }: { busy: boolean; onSubmit: (form: FormData) => void }) {
+  const [documentType, setDocumentType] = useState('general');
+  const [title, setTitle] = useState('');
+  const [classification, setClassification] = useState('internal');
+  const [file, setFile] = useState<File | null>(null);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file) return;
+    const form = new FormData();
+    form.append('document_type', documentType);
+    form.append('title', title);
+    form.append('classification', classification);
+    form.append('file', file);
+    onSubmit(form);
+  }
+  return <form className="inline-form" onSubmit={submit}><h3>Unggah dokumen arsip (maks. 10 MB)</h3>
+    <div className="form-grid">
+      <label>Jenis dokumen<input value={documentType} onChange={(e) => setDocumentType(e.target.value)} required /></label>
+      <label>Judul dokumen<input value={title} onChange={(e) => setTitle(e.target.value)} required /></label>
+      <label>Klasifikasi<select value={classification} onChange={(e) => setClassification(e.target.value)}><option value="public">Public</option><option value="internal">Internal</option><option value="confidential">Confidential</option><option value="restricted">Restricted</option></select></label>
+      <label>File<input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.txt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required /></label>
+    </div><button disabled={busy || !file}>Unggah</button>
+  </form>;
+}
+
+function DapodikUploadForm({ busy, onSubmit }: { busy: boolean; onSubmit: (form: FormData) => void }) {
+  const [jobNumber, setJobNumber] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file) return;
+    const form = new FormData();
+    form.append('job_number', jobNumber);
+    form.append('file', file);
+    onSubmit(form);
+  }
+  return <form className="inline-form" onSubmit={submit}><h3>Unggah CSV Dapodik untuk validasi</h3>
+    <div className="form-grid">
+      <label>Nomor pekerjaan<input value={jobNumber} onChange={(e) => setJobNumber(e.target.value)} required /></label>
+      <label>File CSV<input type="file" accept=".csv,.txt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required /></label>
+    </div><button disabled={busy || !file}>Unggah CSV</button>
+  </form>;
 }
 
 function DataTable({ rows, busy, actions }: { rows: Row[]; busy: boolean; actions?: (row: Row) => ReactNode }) {
@@ -255,11 +358,11 @@ function SimpleForm({ title, fields, onSubmit, busy }: { title: string; fields: 
     const body: Row = {};
     for (const [key, value] of Object.entries(values)) {
       if (value === '') continue;
-      body[key] = ['academic_year_id','study_program_id','default_room_id','grade_level','capacity','default_weekly_hours','term_number','sort_order','day_of_week','period_number','subject_id','teacher_staff_id','room_id'].includes(key) ? Number(value) : value;
+      body[key] = ['academic_year_id','study_program_id','default_room_id','grade_level','capacity','default_weekly_hours','term_number','sort_order','day_of_week','period_number','subject_id','teacher_staff_id','room_id','staff_profile_id','asset_category_id','purchase_cost','publication_year','student_id','academic_class_id','semester_id','base_salary','quantity','unit_price','reorder_level','average_unit_cost','payroll_period_id','asset_id','copy_id','account_id','entry_id','period_id'].includes(key) ? Number(value) : value;
     }
     onSubmit(body);
   }
-  return <form className="inline-form" onSubmit={submit}><h3>{title}</h3><div className="form-grid">{fields.map((field) => { const [name, label, type] = field.split('|'); return <label key={name}>{label}<input type={type ?? 'text'} value={values[name] ?? ''} onChange={(e) => setValues((current) => ({ ...current, [name]: e.target.value }))} required={!['study_program_id','default_room_id','subject_id','teacher_staff_id','room_id','competency_group','curriculum_reference','phone','email','description'].includes(name)} /></label>; })}</div><button disabled={busy}>Simpan</button></form>;
+  return <form className="inline-form" onSubmit={submit}><h3>{title}</h3><div className="form-grid">{fields.map((field) => { const [name, label, type] = field.split('|'); return <label key={name}>{label}<input type={type ?? 'text'} value={values[name] ?? ''} onChange={(e) => setValues((current) => ({ ...current, [name]: e.target.value }))} required={!['study_program_id','default_room_id','subject_id','teacher_staff_id','room_id','staff_profile_id','competency_group','curriculum_reference','phone','email','description','homeroom_note','ends_on','purchased_on','isbn','sender','recipient','evidence_reference','ends_on','due_on'].includes(name)} /></label>; })}</div><button disabled={busy}>Simpan</button></form>;
 }
 
 export default App;
