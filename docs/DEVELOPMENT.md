@@ -17,7 +17,7 @@ cd siasmk
 Copy-Item .env.example .env
 ```
 
-Review `.env` and replace every local placeholder password. Keep the PostgreSQL initialization password and `PLATFORM_DB_PASSWORD` identical.
+Review `.env` and replace every local placeholder password. `POSTGRES_USER`/`POSTGRES_PASSWORD` are the local bootstrap superuser used only during first-volume initialization; the application connects with the separate least-privilege `PLATFORM_DB_USERNAME`/`PLATFORM_DB_PASSWORD`. Do not make the application role a superuser.
 
 Generate an application key:
 
@@ -47,7 +47,7 @@ Open the UI at http://localhost:8080 and API health at http://localhost:8080/api
 
 ## Database setup
 
-After the first start, run platform migrations:
+On a fresh PostgreSQL volume, the init script creates the platform database and least-privilege application role. After the first start, run platform migrations:
 
 ```powershell
 docker compose exec api php artisan migrate --force
@@ -77,11 +77,15 @@ Frontend:
 docker compose build web
 ```
 
+## Resetting local data
+
+The PostgreSQL init script runs only when the data volume is empty. If you change bootstrap or application database credentials after the volume has already been initialized, the existing database roles are not automatically changed. For a disposable local environment only, you can recreate the volume with `docker compose down -v` and then start again. **This deletes all local database data. Never use this command against valuable data or production.**
+
 ## Security notes
 
 - Never commit `.env`, production credentials, or personal data.
 - Tenant DB credentials are encrypted at rest using Laravel encryption. Set a stable, private `APP_KEY` before creating tenant registry entries.
-- The tenant resolver is middleware for tenant-scoped routes; routes must explicitly apply authentication and tenant resolution.
+- The tenant resolver is middleware for tenant-scoped routes; routes must explicitly apply authentication and tenant resolution. Tenant database provisioning and tenant-schema migration automation are still pending.
 - Production still needs managed secret storage, TLS, backup/PITR, restore drills, MFA, security monitoring, and a reviewed tenant provisioning workflow.
 
 ## Current state
