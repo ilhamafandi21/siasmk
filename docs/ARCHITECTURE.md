@@ -7,7 +7,7 @@ SIASMK uses a modular monolith: one Laravel application with bounded modules and
 ## Tenancy model
 
 - The platform database stores tenant registry, platform users, tenant database locator metadata, plans/features (without charging schools a platform subscription), support grants, and platform audit records.
-- Each school has a separate PostgreSQL database and a dedicated database role.
+- Each school has a separate PostgreSQL database and a dedicated database role. A one-shot provisioning container uses the PostgreSQL bootstrap credential to create the role/database, encrypts the tenant password into the platform registry, runs tenant migrations, and activates the tenant only after successful initialization. Long-running application containers do not receive the bootstrap credential.
 - A central analytics store receives approved, minimized aggregates; it is not a back door to operational tenant data.
 - The tenant resolver accepts a tenant selected by an authenticated membership/session and verifies it against the platform registry. A raw request header or body field is never sufficient proof of tenant membership.
 - Tenant connection configuration is assembled from server-side secrets. Connection pools are purged/reconnected when switching tenants.
