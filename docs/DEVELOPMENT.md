@@ -55,6 +55,29 @@ docker compose exec api php artisan migrate --force
 
 No default administrator account is seeded. Do not deploy with shared or predictable credentials. An audited platform bootstrap flow and tenant provisioning workflow are required before onboarding real schools.
 
+
+## Provision a school tenant
+
+Tenant provisioning runs in a one-shot container that receives the PostgreSQL bootstrap credentials. Those credentials are not injected into the long-running API, worker, or scheduler containers.
+
+```powershell
+docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-provision "SMK Negeri 1" smkn1
+```
+
+The command creates a restricted PostgreSQL role and a separate database, stores the database password encrypted in the platform registry, runs the initial school schema migrations, and only then activates the tenant. The generated tenant password is never printed.
+
+For future tenant schema releases, migrate all active tenants:
+
+```powershell
+docker compose exec api php artisan siasmk:tenant-migrate
+```
+
+Or migrate one tenant by its registry ID:
+
+```powershell
+docker compose exec api php artisan siasmk:tenant-migrate --tenant=1
+```
+
 ## Authentication API
 
 - `POST /api/v1/auth/login` with `identifier` (username or email), `password`, optional `device_name`.
