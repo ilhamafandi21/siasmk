@@ -721,3 +721,120 @@ function SimpleForm({ title, fields, onSubmit, busy }: { title: string; fields: 
 }
 
 export default App;
+
+
+type RolePermissionRow = {
+  role_key: string;
+  permission_key: string;
+  default_granted: boolean;
+  granted: boolean;
+  overridden: boolean;
+};
+
+const permissionLabels: Record<string, string> = {
+  'finance.reports.view': 'Melihat laporan keuangan',
+  'finance.periods.close': 'Menutup periode fiskal',
+  'finance.journals.post': 'Posting jurnal',
+  'finance.payments.record': 'Mencatat pembayaran',
+  'finance.refunds.approve': 'Menyetujui pengembalian dana',
+  'dapodik.import.apply': 'Menerapkan impor Dapodik',
+  'privacy.incidents.manage': 'Mengelola insiden privasi/keamanan',
+  'hr.payroll.approve': 'Menyetujui payroll',
+  'hr.payroll.mark_paid': 'Menandai payroll dibayar',
+  'academics.report_cards.approve': 'Menyetujui rapor',
+  'academics.report_cards.publish': 'Menerbitkan rapor',
+  'academics.grades.lock': 'Mengunci nilai',
+  'academics.grades.change_review': 'Meninjau perubahan nilai',
+  'academics.curriculum.activate': 'Mengaktifkan kurikulum',
+  'inventory.procurement.review': 'Meninjau pengadaan',
+};
+
+const permissionGroups: { key: string; label: string }[] = [
+  { key: 'finance', label: 'Keuangan' },
+  { key: 'academics', label: 'Akademik' },
+  { key: 'hr', label: 'SDM & Payroll' },
+  { key: 'inventory', label: 'Aset & Pengadaan' },
+  { key: 'dapodik', label: 'Dapodik' },
+  { key: 'privacy', label: 'Privasi & Keamanan' },
+];
+
+function SchoolAccessControlPanel({ token, tenantSlug, onNotice }: {
+  token: string; tenantSlug: string; onNotice: (message: string) => void;
+}) {
+  const [matrix, setMatrix] = useState<RolePermissionRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [selectedRole, setSelectedRole] = useState('school_administrator');
+
+  const reload = useCallback(async () => {
+    setBusy(true);
+    try {
+      const result = await api<{ data: RolePermissionRow[] }>('/school/access-control/role-permissions', { token, tenantSlug });
+      setMatrix(result.data);
+    } catch (error) {
+      onNotice(errorMessage(error));
+      setMatrix([]);
+    } finally {
+      setBusy(false);
+    }
+  }, [token, tenantSlug, onNotice]);
+
+  useEffect(() => { void reload(); }, [reload]);
+
+  async function changePermission(row: RolePermissionRow, granted: boolean) {
+    const key = row.role_key + '.' + row.permission_key;
+    setSaving(key);
+    onNotice('');
+    try {
+      await api('/school/access-control/role-permissions/' + encodeURIComponent(row.role_key) + '/' + encodeURIComponent(row.permission_key), {
+        method: 'PUT', token, tenantSlug, body: { granted },
+      });
+      setMatrix((current) => current.map((item) => item.role_key === row.role_key && item.permission_key === row.permission_key
+        ? { ...item, granted, overridden: true }
+        : item));
+      onNotice('Hak akses berhasil diperbarui untuk role ' + (roleLabels[row.role_key] ?? row.role_key) + '.');
+    } catch (error) {
+      onNotice(errorMessage(error));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  const roleKeys = Array.from(new Set(matrix.map((row) => row.role_key)));
+  const roleRows = matrix.filter((row) => row.role_key === selectedRole);
+  const grouped = permissionGroups.map((group) => ({
+    ...group,
+    rows: roleRows.filter((row) => row.permission_key.startsWith(group.key + '.')),
+  })).filter((group) => group.rows.length > 0);
+
+  return <section className="data-panel access-control-panel">
+    <div className="panel-toolbar access-toolbar">
+      <div><h2>Matriks hak akses</h2><p className="muted">Atur izin khusus untuk setiap role pada sekolah aktif.</p></div>
+      <button className="secondary-button" onClick={() => void reload()} disabled={busy}>Muat ulang</button>
+    </div>
+    <div className="access-warning"><strong>Perhatian:</strong> perubahan berlaku bagi seluruh anggota dengan role tersebut di sekolah ini. Hak akses dari beberapa role aktif bersifat gabungan; izin yang diberikan oleh role lain tetap berlaku.</div>
+    <label className="role-picker">Role yang diatur
+      <select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)}>
+        {roleKeys.map((role) => <option key={role} value={role}>{roleLabels[role] ?? role}</option>)}
+      </select>
+    </label>
+    {busy ? <div className="empty-state">Memuat matriks hak akses…</div> : grouped.length === 0 ? <div className="empty-state">Tidak ada permission yang terdaftar.</div> : grouped.map((group) => <section className="permission-group" key={group.key}>
+      <h3>{group.label}</h3>
+      <div className="permission-list">{group.rows.map((row) => {
+        const key = row.role_key + '.' + row.permission_key;
+        return <div className="permission-row" key={key}>
+          <div className="permission-description">
+            <strong>{permissionLabels[row.permission_key] ?? row.permission_key}</strong>
+            <small>{row.permission_key}</small>
+            <span className={row.overridden ? 'permission-state overridden' : 'permission-state'}>{row.overridden ? 'Override sekolah' : 'Default sistem'} · Default: {row.default_granted ? 'Diizinkan' : 'Ditolak'}</span>
+          </div>
+          <label className="permission-toggle">
+            <input type="checkbox" checked={row.granted} disabled={saving !== null} onChange={(event) => void changePermission(row, event.target.checked)} />
+            <span>{saving === key ? 'Menyimpan…' : row.granted ? 'Diizinkan' : 'Ditolak'}</span>
+          </label>
+        </div>;
+      })}</div>
+    </section>)}
+    <p className="muted access-footnote">Role Administrator Sekolah memiliki izin bawaan penuh. Pengaturan ini hanya berlaku pada sekolah aktif.</p>
+  </section>;
+}
