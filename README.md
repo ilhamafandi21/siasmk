@@ -53,3 +53,8 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Known security work still open: permission middleware is not yet applied to every sensitive endpoint, and organizational scopes, cross-tenant penetration tests, support grants/break-glass and external tamper-evident audit storage are not complete.
 - Verification for commit `d6f81140f80d4da5b050af5e59b40211ce5fb597`: backend tests passed and frontend typecheck/build passed. Docker integration was still running at the time of this log. A new CI run is triggered by the subsequent README/config documentation commit; check the Actions result before merging the pull request.
 - Work is tracked in [PR #1](https://github.com/ilhamafandi21/siasmk/pull/1). This branch is not merged into `main` and is not production-certified.
+
+### 2026-12-15 — Sensitive route authorization regression coverage
+- Added `SchoolSensitiveRouteAuthorizationTest` to assert that 15 high-risk school API routes retain their expected permission middleware (finance, report cards, privacy incidents, Dapodik apply, procurement review, payroll approval/payment, and curriculum activation).
+- This is a route-configuration regression test: it protects middleware wiring but does not replace authenticated tenant-isolation/integration tests or a full endpoint authorization audit.
+- The change is committed to `feature/tenant-permission-management`; CI must complete on the resulting branch head before this test is considered verified.
