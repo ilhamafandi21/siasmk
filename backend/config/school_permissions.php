@@ -6,8 +6,8 @@
 |--------------------------------------------------------------------------
 |
 | Permissions are additive across a user's active memberships in the current
-| tenant. Unknown roles and permissions are denied. School-specific overrides
-| can be layered on this baseline in a later release.
+| tenant. Unknown roles and permissions are denied. Tenant-specific overrides
+| are stored in the tenant database and resolved by SchoolPermission.
 |
 */
 
