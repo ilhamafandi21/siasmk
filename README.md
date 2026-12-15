@@ -102,3 +102,10 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Preserved existing role middleware and existing procurement-review permission. Legal-hold management is intentionally limited to Principal and School Administrator defaults.
 - Added role-default tests and expanded route-wiring regression coverage from 34 to 61 route/method/permission combinations.
 - This does not replace future resource-level ownership checks or authenticated tenant-isolation tests.
+
+
+### 2026-12-15 — HR and payroll read-access authorization
+- Added `hr.staff.manage`, `hr.leave.manage` and `hr.payroll.view` to the permission catalogue and role defaults.
+- Protected contract listing/creation, leave request listing/creation/review and payroll period/run reads.
+- Kept payroll write, approval and payment permissions separate. Principal and School TU retain staff/leave access; payroll reads are limited to Principal and School Treasurer.
+- Expanded route-wiring regression coverage from 61 to 68 route/method/permission combinations and added role-default assertions.
