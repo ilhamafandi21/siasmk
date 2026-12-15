@@ -41,9 +41,9 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Chart of accounts, fiscal periods, journal entries with balanced debit/credit posting, student invoices, manual payments and refund approvals.
 - [x] Signed, idempotent payment webhook receiver.
 - [x] Staff contracts, leave requests and payroll runs with manual earnings/deductions and approval/payment states.
-- [x] Asset register, asset assignment/return, inventory ledger with stock-negative prevention, procurement request review and maintenance work orders.
-- [x] Incoming/outgoing correspondence records, private local archive upload/download, retention metadata and legal holds.
-- [x] Library catalogue, copy tracking, loans and returns.
+- [~] Asset register, asset assignment/return, inventory ledger with stock-negative prevention, procurement request review and maintenance work orders are implemented; granular permission gates now cover 27 asset, inventory, office, archive and library routes. Procurement receiving, vendor management, depreciation runs, maintenance completion and inventory stock counts remain outstanding.
+- [x] Incoming/outgoing correspondence records, private local archive upload/download, retention metadata and legal holds, with granular office/archive permissions.
+- [x] Library catalogue, copy tracking, loans and returns, with library-management permission gates.
 - [~] Read-only trial balance, income statement and balance sheet APIs with date filters.
 - [ ] Provider-specific payment checkout/settlement/refund adapters, bank reconciliation, budgets, closing entries and complete double-entry source automation.
 - [ ] Payroll components, attendance-to-payroll integration, statutory PPh21/BPJS workflow (manual external deductions only for now).

@@ -49,6 +49,20 @@ class SchoolPermissionTest extends TestCase
         $this->assertFalse(SchoolPermission::allows(['teacher'], 'academics.curriculum.manage'));
     }
 
+    public function test_operational_permissions_follow_school_administration_roles(): void
+    {
+        foreach (['principal', 'school_tu'] as $role) {
+            $this->assertTrue(SchoolPermission::allows([$role], 'operations.assets.manage'));
+            $this->assertTrue(SchoolPermission::allows([$role], 'operations.office.manage'));
+            $this->assertTrue(SchoolPermission::allows([$role], 'operations.archive.view'));
+            $this->assertTrue(SchoolPermission::allows([$role], 'operations.library.manage'));
+        }
+
+        $this->assertTrue(SchoolPermission::allows(['school_treasurer'], 'operations.inventory.manage'));
+        $this->assertFalse(SchoolPermission::allows(['teacher'], 'operations.assets.manage'));
+        $this->assertFalse(SchoolPermission::allows(['school_tu'], 'operations.archive.legal_holds.manage'));
+    }
+
     public function test_unknown_roles_and_permissions_are_denied(): void
     {
         $this->assertFalse(SchoolPermission::allows(['unknown_role'], 'finance.journals.post'));

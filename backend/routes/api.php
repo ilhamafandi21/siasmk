@@ -209,49 +209,49 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
                 ->prefix('assets')
                 ->group(function (): void {
-                    Route::get('/', [AssetInventoryController::class, 'assets']);
-                    Route::post('/categories', [AssetInventoryController::class, 'createAssetCategory']);
-                    Route::post('/', [AssetInventoryController::class, 'createAsset']);
-                    Route::post('/{assetId}/assignments', [AssetInventoryController::class, 'assignAsset'])->whereNumber('assetId');
-                    Route::post('/assignments/{assignmentId}/return', [AssetInventoryController::class, 'returnAsset'])->whereNumber('assignmentId');
-                    Route::post('/{assetId}/maintenance', [AssetInventoryController::class, 'createMaintenanceOrder'])->whereNumber('assetId');
+                    Route::get('/', [AssetInventoryController::class, 'assets'])->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/categories', [AssetInventoryController::class, 'createAssetCategory'])->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/', [AssetInventoryController::class, 'createAsset'])->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/{assetId}/assignments', [AssetInventoryController::class, 'assignAsset'])->whereNumber('assetId')->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/assignments/{assignmentId}/return', [AssetInventoryController::class, 'returnAsset'])->whereNumber('assignmentId')->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/{assetId}/maintenance', [AssetInventoryController::class, 'createMaintenanceOrder'])->whereNumber('assetId')->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu,school_treasurer')
                 ->prefix('inventory')
                 ->group(function (): void {
-                    Route::get('/items', [AssetInventoryController::class, 'inventoryItems']);
-                    Route::post('/items', [AssetInventoryController::class, 'createInventoryItem']);
-                    Route::post('/items/{itemId}/transactions', [AssetInventoryController::class, 'stockTransaction'])->whereNumber('itemId');
-                    Route::get('/procurement-requests', [AssetInventoryController::class, 'procurementRequests']);
-                    Route::post('/procurement-requests', [AssetInventoryController::class, 'createProcurementRequest']);
+                    Route::get('/items', [AssetInventoryController::class, 'inventoryItems'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::post('/items', [AssetInventoryController::class, 'createInventoryItem'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::post('/items/{itemId}/transactions', [AssetInventoryController::class, 'stockTransaction'])->whereNumber('itemId')->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::get('/procurement-requests', [AssetInventoryController::class, 'procurementRequests'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::post('/procurement-requests', [AssetInventoryController::class, 'createProcurementRequest'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
                     Route::post('/procurement-requests/{requestId}/review', [AssetInventoryController::class, 'reviewProcurementRequest'])->whereNumber('requestId')->middleware(EnsureSchoolPermission::class.':inventory.procurement.review');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
                 ->prefix('office')
                 ->group(function (): void {
-                    Route::get('/correspondence', [OfficeLibraryController::class, 'correspondence']);
-                    Route::post('/correspondence', [OfficeLibraryController::class, 'createCorrespondence']);
-                    Route::get('/retention-policies', [OfficeLibraryController::class, 'retentionPolicies']);
-                    Route::post('/retention-policies', [OfficeLibraryController::class, 'createRetentionPolicy']);
-                    Route::get('/archive-documents', [OfficeLibraryController::class, 'archiveDocuments']);
-                    Route::post('/archive-documents', [ArchiveFileController::class, 'upload']);
-                    Route::get('/archive-documents/{documentId}/download', [ArchiveFileController::class, 'download'])->whereNumber('documentId');
-                    Route::post('/archive-documents/metadata', [OfficeLibraryController::class, 'registerArchiveDocument']);
-                    Route::post('/legal-holds', [OfficeLibraryController::class, 'placeLegalHold']);
-                    Route::post('/legal-holds/{holdId}/release', [OfficeLibraryController::class, 'releaseLegalHold'])->whereNumber('holdId');
+                    Route::get('/correspondence', [OfficeLibraryController::class, 'correspondence'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::post('/correspondence', [OfficeLibraryController::class, 'createCorrespondence'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::get('/retention-policies', [OfficeLibraryController::class, 'retentionPolicies'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::post('/retention-policies', [OfficeLibraryController::class, 'createRetentionPolicy'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::get('/archive-documents', [OfficeLibraryController::class, 'archiveDocuments'])->middleware(EnsureSchoolPermission::class.':operations.archive.view');
+                    Route::post('/archive-documents', [ArchiveFileController::class, 'upload'])->middleware(EnsureSchoolPermission::class.':operations.archive.manage');
+                    Route::get('/archive-documents/{documentId}/download', [ArchiveFileController::class, 'download'])->whereNumber('documentId')->middleware(EnsureSchoolPermission::class.':operations.archive.view');
+                    Route::post('/archive-documents/metadata', [OfficeLibraryController::class, 'registerArchiveDocument'])->middleware(EnsureSchoolPermission::class.':operations.archive.manage');
+                    Route::post('/legal-holds', [OfficeLibraryController::class, 'placeLegalHold'])->middleware(EnsureSchoolPermission::class.':operations.archive.legal_holds.manage');
+                    Route::post('/legal-holds/{holdId}/release', [OfficeLibraryController::class, 'releaseLegalHold'])->whereNumber('holdId')->middleware(EnsureSchoolPermission::class.':operations.archive.legal_holds.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
                 ->prefix('library')
                 ->group(function (): void {
-                    Route::get('/books', [OfficeLibraryController::class, 'books']);
-                    Route::post('/books', [OfficeLibraryController::class, 'createBook']);
-                    Route::post('/books/{bookId}/copies', [OfficeLibraryController::class, 'createCopy'])->whereNumber('bookId');
-                    Route::get('/loans', [OfficeLibraryController::class, 'loans']);
-                    Route::post('/loans', [OfficeLibraryController::class, 'createLoan']);
-                    Route::post('/loans/{loanId}/return', [OfficeLibraryController::class, 'returnLoan'])->whereNumber('loanId');
+                    Route::get('/books', [OfficeLibraryController::class, 'books'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/books', [OfficeLibraryController::class, 'createBook'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/books/{bookId}/copies', [OfficeLibraryController::class, 'createCopy'])->whereNumber('bookId')->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::get('/loans', [OfficeLibraryController::class, 'loans'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/loans', [OfficeLibraryController::class, 'createLoan'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/loans/{loanId}/return', [OfficeLibraryController::class, 'returnLoan'])->whereNumber('loanId')->middleware(EnsureSchoolPermission::class.':operations.library.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu,school_treasurer')

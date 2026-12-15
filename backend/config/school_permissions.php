@@ -15,6 +15,14 @@ return [
     'roles' => [
         'school_administrator' => ['*'],
         'principal' => [
+            'operations.assets.manage',
+            'operations.inventory.manage',
+            'operations.office.manage',
+            'operations.archive.view',
+            'operations.archive.manage',
+            'operations.archive.legal_holds.manage',
+            'operations.library.manage',
+
             'finance.reports.view',
             'finance.operations.manage',
             'finance.periods.close',
@@ -32,8 +40,17 @@ return [
             'academics.curriculum.manage',
             'academics.curriculum.activate',
             'inventory.procurement.review',
+        'operations.assets.manage',
+        'operations.inventory.manage',
+        'operations.office.manage',
+        'operations.archive.view',
+        'operations.archive.manage',
+        'operations.archive.legal_holds.manage',
+        'operations.library.manage',
         ],
         'school_treasurer' => [
+            'operations.inventory.manage',
+
             'finance.reports.view',
             'finance.operations.manage',
             'finance.journals.post',
@@ -42,7 +59,8 @@ return [
             'hr.payroll.manage',
             'hr.payroll.mark_paid',
         ],
-        'school_tu' => ['inventory.procurement.review'],
+        'school_tu' => ['inventory.procurement.review', 'operations.assets.manage', 'operations.inventory.manage', 'operations.office.manage', 'operations.archive.view', 'operations.archive.manage', 'operations.library.manage'],
+        'school_tu_legacy_unused' => ['inventory.procurement.review'],
         'vice_principal_curriculum' => [
             'academics.curriculum.manage',
             'academics.report_cards.approve',
