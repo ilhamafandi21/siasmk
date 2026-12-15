@@ -109,4 +109,29 @@ class SchoolPermissionTest extends TestCase
         ));
     }
 
+
+    public function test_empty_role_list_does_not_query_or_apply_tenant_overrides(): void
+    {
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            [],
+            'finance.reports.view',
+            ['school_administrator' => true]
+        ));
+
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            [],
+            'finance.reports.view',
+            []
+        ));
+    }
+
+    public function test_override_resolution_rejects_permissions_outside_the_catalogue(): void
+    {
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            ['school_administrator'],
+            'system.root_access',
+            ['school_administrator' => true]
+        ));
+    }
+
 }
