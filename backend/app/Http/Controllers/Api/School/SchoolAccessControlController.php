@@ -63,6 +63,11 @@ final class SchoolAccessControlController extends Controller
         ]);
 
         $connection = DB::connection('tenant');
+        abort_unless(
+            $connection->getSchemaBuilder()->hasTable('role_permission_overrides'),
+            409,
+            'Tenant schema is not up to date. Run the tenant migration command before managing role permissions.'
+        );
         $now = now();
 
         $previous = $connection->transaction(function () use ($connection, $roleKey, $permissionKey, $data, $request, $now): ?bool {
