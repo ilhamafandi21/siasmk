@@ -20,6 +20,7 @@ class SchoolSensitiveRouteAuthorizationTest extends TestCase
             ['POST', '/api/v1/school/finance/refunds/1/review', 'finance.refunds.approve'],
             ['POST', '/api/v1/school/report-cards/1/approve', 'academics.report_cards.approve'],
             ['POST', '/api/v1/school/report-cards/1/publish', 'academics.report_cards.publish'],
+            ['POST', '/api/v1/school/privacy/security-incidents', 'privacy.incidents.manage'],
             ['PATCH', '/api/v1/school/privacy/security-incidents/1', 'privacy.incidents.manage'],
             ['POST', '/api/v1/school/dapodik/jobs/1/apply', 'dapodik.import.apply'],
             ['POST', '/api/v1/school/inventory/procurement-requests/1/review', 'inventory.procurement.review'],
