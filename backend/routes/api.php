@@ -153,7 +153,7 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('/data-subject-requests', [DataGovernanceController::class, 'createDataSubjectRequest']);
                     Route::post('/data-subject-requests/{requestId}/update', [DataGovernanceController::class, 'updateDataSubjectRequest'])->whereNumber('requestId');
                     Route::get('/security-incidents', [DataGovernanceController::class, 'securityIncidents']);
-                    Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident']);
+                    Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident'])->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
                     Route::patch('/security-incidents/{incidentId}', [DataGovernanceController::class, 'updateSecurityIncident'])->whereNumber('incidentId')->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
                     Route::get('/whatsapp-consents', [DataGovernanceController::class, 'whatsappConsents']);
                     Route::post('/whatsapp-consents', [DataGovernanceController::class, 'recordWhatsappConsent']);
