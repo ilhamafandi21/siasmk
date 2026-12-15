@@ -81,3 +81,10 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Added `finance.operations.manage` to the permission catalogue and the Principal and School Treasurer defaults; School Administrator retains wildcard access.
 - Protected account creation, fiscal-period creation, journal-entry drafting/line entry, invoice creation and refund requests with the new permission. Posting, payment recording, period closing and refund approval retain their separate existing permissions.
 - Expanded route-wiring regression coverage from 22 to 28 protected endpoints. Authenticated tenant authorization and business-rule integration tests remain separate work.
+
+
+### 2026-12-15 — Payroll lifecycle authorization
+- Added `hr.payroll.manage` to the permission catalogue and Principal/School Treasurer defaults.
+- Protected payroll-period creation, payroll-run creation and payroll submission. Approval and marking-paid retain their separate permissions to preserve the approval/payment separation.
+- Added role-default tests proving the permission is available to Principal and Treasurer but not School TU or Teacher.
+- Expanded route-wiring regression coverage from 28 to 31 protected endpoints. Payroll calculation, statutory compliance and authenticated tenant tests remain outstanding.
