@@ -37,3 +37,19 @@ See [API Overview](docs/API.md). API base path is `/api/v1`.
 ## Security
 
 Do not commit `.env`, real secrets, student data, or production exports. Do not use production school data until the security, privacy, migration, backup, and release checklists are complete.
+
+## Development progress log
+
+### 2026-12-15 — Tenant role permission management
+
+- Audited the existing tenant permission resolver, school access-control controller, route middleware and delivery roadmap.
+- Implemented tenant-scoped role permission override handling in the school database, preserving the original `created_at` value when an existing override is updated.
+- Added an explicit tenant-schema readiness response before an administrator changes a permission.
+- Kept configured role defaults active when the override table is not yet present during tenant migration rollout.
+- Recorded the previous effective permission and new grant/deny value in the school audit event.
+- Added regression tests for role/permission pair isolation, explicit deny behavior, empty role lists and unknown permission catalogue entries.
+- Corrected the permission configuration comment so it describes the implemented tenant override behavior.
+- Existing administrator permission matrix UI remains the entry point; backend authorization remains authoritative.
+- Known security work still open: permission middleware is not yet applied to every sensitive endpoint, and organizational scopes, cross-tenant penetration tests, support grants/break-glass and external tamper-evident audit storage are not complete.
+- Verification for commit `d6f81140f80d4da5b050af5e59b40211ce5fb597`: backend tests passed and frontend typecheck/build passed. Docker integration was still running at the time of this log. A new CI run is triggered by the subsequent README/config documentation commit; check the Actions result before merging the pull request.
+- Work is tracked in [PR #1](https://github.com/ilhamafandi21/siasmk/pull/1). This branch is not merged into `main` and is not production-certified.
