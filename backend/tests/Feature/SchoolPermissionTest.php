@@ -63,6 +63,17 @@ class SchoolPermissionTest extends TestCase
         $this->assertFalse(SchoolPermission::allows(['school_tu'], 'operations.archive.legal_holds.manage'));
     }
 
+    public function test_hr_permissions_separate_staff_leave_and_payroll_access(): void
+    {
+        $this->assertTrue(SchoolPermission::allows(['principal'], 'hr.staff.manage'));
+        $this->assertTrue(SchoolPermission::allows(['school_tu'], 'hr.staff.manage'));
+        $this->assertTrue(SchoolPermission::allows(['principal'], 'hr.leave.manage'));
+        $this->assertTrue(SchoolPermission::allows(['school_tu'], 'hr.leave.manage'));
+        $this->assertTrue(SchoolPermission::allows(['school_treasurer'], 'hr.payroll.view'));
+        $this->assertFalse(SchoolPermission::allows(['school_tu'], 'hr.payroll.view'));
+        $this->assertFalse(SchoolPermission::allows(['teacher'], 'hr.staff.manage'));
+    }
+
     public function test_unknown_roles_and_permissions_are_denied(): void
     {
         $this->assertFalse(SchoolPermission::allows(['unknown_role'], 'finance.journals.post'));
