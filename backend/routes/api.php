@@ -31,7 +31,7 @@ use App\Http\Controllers\Api\School\LearningController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\TenantContextController;
-use App\Http\Controllers\Api\TenantRegistrationController;
+use App\Http\Controllers\Api\PlatformSchoolController;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureSchoolRole;
 use App\Http\Middleware\EnsureSchoolPermission;
@@ -50,15 +50,12 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:60,1');
     Route::post('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:120,1');
 
-    Route::post('/public/school-registration-requests', [TenantRegistrationController::class, 'store'])
-        ->middleware('throttle:3,60');
-
     Route::middleware(['auth:sanctum', EnsurePlatformRole::class.':platform_super_admin,platform_admin'])
         ->prefix('platform')
         ->group(function (): void {
             Route::get('/status', fn () => response()->json(['status' => 'ok', 'scope' => 'platform-admin']));
-            Route::get('/tenant-registration-requests', [TenantRegistrationController::class, 'index']);
-            Route::post('/tenant-registration-requests/{requestId}/review', [TenantRegistrationController::class, 'review'])->whereNumber('requestId');
+            Route::get('/tenants', [PlatformSchoolController::class, 'tenants']);
+            Route::post('/tenants', [PlatformSchoolController::class, 'provision']);
         });
 
     Route::prefix('auth')->group(function (): void {
@@ -71,9 +68,6 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/sessions', [AuthController::class, 'sessions']);
             Route::delete('/sessions/{tokenId}', [AuthController::class, 'revokeSession'])->whereNumber('tokenId');
             Route::post('/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
-            Route::post('/mfa/setup', [AuthController::class, 'mfaSetup'])->middleware('throttle:3,1');
-            Route::post('/mfa/confirm', [AuthController::class, 'mfaConfirm'])->middleware('throttle:5,1');
-            Route::post('/mfa/disable', [AuthController::class, 'mfaDisable'])->middleware('throttle:5,1');
             Route::get('/school/context', [TenantContextController::class, 'show'])->middleware(ResolveTenant::class);
         });
     });
@@ -147,17 +141,17 @@ Route::prefix('v1')->group(function (): void {
                 ->prefix('privacy')
                 ->group(function (): void {
                     Route::get('/consents', [DataGovernanceController::class, 'consents']);
-                    Route::post('/consents', [DataGovernanceController::class, 'grantConsent']);
-                    Route::post('/consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawConsent'])->whereNumber('consentId');
+                    Route::post('/consents', [DataGovernanceController::class, 'grantConsent'])->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
+                    Route::post('/consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawConsent'])->whereNumber('consentId')->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
                     Route::get('/data-subject-requests', [DataGovernanceController::class, 'dataSubjectRequests']);
-                    Route::post('/data-subject-requests', [DataGovernanceController::class, 'createDataSubjectRequest']);
-                    Route::post('/data-subject-requests/{requestId}/update', [DataGovernanceController::class, 'updateDataSubjectRequest'])->whereNumber('requestId');
+                    Route::post('/data-subject-requests', [DataGovernanceController::class, 'createDataSubjectRequest'])->middleware(EnsureSchoolPermission::class.':privacy.data_subject_requests.manage');
+                    Route::post('/data-subject-requests/{requestId}/update', [DataGovernanceController::class, 'updateDataSubjectRequest'])->whereNumber('requestId')->middleware(EnsureSchoolPermission::class.':privacy.data_subject_requests.manage');
                     Route::get('/security-incidents', [DataGovernanceController::class, 'securityIncidents']);
-                    Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident']);
+                    Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident'])->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
                     Route::patch('/security-incidents/{incidentId}', [DataGovernanceController::class, 'updateSecurityIncident'])->whereNumber('incidentId')->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
                     Route::get('/whatsapp-consents', [DataGovernanceController::class, 'whatsappConsents']);
-                    Route::post('/whatsapp-consents', [DataGovernanceController::class, 'recordWhatsappConsent']);
-                    Route::post('/whatsapp-consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawWhatsappConsent'])->whereNumber('consentId');
+                    Route::post('/whatsapp-consents', [DataGovernanceController::class, 'recordWhatsappConsent'])->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
+                    Route::post('/whatsapp-consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawWhatsappConsent'])->whereNumber('consentId')->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
@@ -191,82 +185,82 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/reports/trial-balance', [FinanceController::class, 'trialBalance'])->middleware(EnsureSchoolPermission::class.':finance.reports.view');
                     Route::get('/reports/income-statement', [FinanceController::class, 'incomeStatement'])->middleware(EnsureSchoolPermission::class.':finance.reports.view');
                     Route::get('/reports/balance-sheet', [FinanceController::class, 'balanceSheet'])->middleware(EnsureSchoolPermission::class.':finance.reports.view');
-                    Route::post('/accounts', [FinanceController::class, 'createAccount']);
+                    Route::post('/accounts', [FinanceController::class, 'createAccount'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::get('/fiscal-periods', [FinanceController::class, 'fiscalPeriods']);
-                    Route::post('/fiscal-periods', [FinanceController::class, 'createFiscalPeriod']);
+                    Route::post('/fiscal-periods', [FinanceController::class, 'createFiscalPeriod'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/fiscal-periods/{periodId}/close', [FinanceController::class, 'closeFiscalPeriod'])->whereNumber('periodId')->middleware(EnsureSchoolPermission::class.':finance.periods.close');
                     Route::get('/journal-entries', [FinanceController::class, 'journalEntries']);
-                    Route::post('/journal-entries', [FinanceController::class, 'createJournalEntry']);
-                    Route::post('/journal-entries/{entryId}/lines', [FinanceController::class, 'addJournalLine'])->whereNumber('entryId');
+                    Route::post('/journal-entries', [FinanceController::class, 'createJournalEntry'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
+                    Route::post('/journal-entries/{entryId}/lines', [FinanceController::class, 'addJournalLine'])->whereNumber('entryId')->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/journal-entries/{entryId}/post', [FinanceController::class, 'postJournalEntry'])->whereNumber('entryId')->middleware(EnsureSchoolPermission::class.':finance.journals.post');
                     Route::get('/invoices', [FinanceController::class, 'invoices']);
-                    Route::post('/invoices', [FinanceController::class, 'createInvoice']);
+                    Route::post('/invoices', [FinanceController::class, 'createInvoice'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/payments', [FinanceController::class, 'recordPayment'])->middleware(EnsureSchoolPermission::class.':finance.payments.record');
-                    Route::post('/payments/{paymentId}/refunds', [FinanceController::class, 'requestRefund'])->whereNumber('paymentId');
+                    Route::post('/payments/{paymentId}/refunds', [FinanceController::class, 'requestRefund'])->whereNumber('paymentId')->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/refunds/{refundId}/review', [FinanceController::class, 'reviewRefund'])->whereNumber('refundId')->middleware(EnsureSchoolPermission::class.':finance.refunds.approve');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
                 ->prefix('assets')
                 ->group(function (): void {
-                    Route::get('/', [AssetInventoryController::class, 'assets']);
-                    Route::post('/categories', [AssetInventoryController::class, 'createAssetCategory']);
-                    Route::post('/', [AssetInventoryController::class, 'createAsset']);
-                    Route::post('/{assetId}/assignments', [AssetInventoryController::class, 'assignAsset'])->whereNumber('assetId');
-                    Route::post('/assignments/{assignmentId}/return', [AssetInventoryController::class, 'returnAsset'])->whereNumber('assignmentId');
-                    Route::post('/{assetId}/maintenance', [AssetInventoryController::class, 'createMaintenanceOrder'])->whereNumber('assetId');
+                    Route::get('/', [AssetInventoryController::class, 'assets'])->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/categories', [AssetInventoryController::class, 'createAssetCategory'])->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/', [AssetInventoryController::class, 'createAsset'])->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/{assetId}/assignments', [AssetInventoryController::class, 'assignAsset'])->whereNumber('assetId')->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/assignments/{assignmentId}/return', [AssetInventoryController::class, 'returnAsset'])->whereNumber('assignmentId')->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
+                    Route::post('/{assetId}/maintenance', [AssetInventoryController::class, 'createMaintenanceOrder'])->whereNumber('assetId')->middleware(EnsureSchoolPermission::class.':operations.assets.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu,school_treasurer')
                 ->prefix('inventory')
                 ->group(function (): void {
-                    Route::get('/items', [AssetInventoryController::class, 'inventoryItems']);
-                    Route::post('/items', [AssetInventoryController::class, 'createInventoryItem']);
-                    Route::post('/items/{itemId}/transactions', [AssetInventoryController::class, 'stockTransaction'])->whereNumber('itemId');
-                    Route::get('/procurement-requests', [AssetInventoryController::class, 'procurementRequests']);
-                    Route::post('/procurement-requests', [AssetInventoryController::class, 'createProcurementRequest']);
+                    Route::get('/items', [AssetInventoryController::class, 'inventoryItems'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::post('/items', [AssetInventoryController::class, 'createInventoryItem'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::post('/items/{itemId}/transactions', [AssetInventoryController::class, 'stockTransaction'])->whereNumber('itemId')->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::get('/procurement-requests', [AssetInventoryController::class, 'procurementRequests'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
+                    Route::post('/procurement-requests', [AssetInventoryController::class, 'createProcurementRequest'])->middleware(EnsureSchoolPermission::class.':operations.inventory.manage');
                     Route::post('/procurement-requests/{requestId}/review', [AssetInventoryController::class, 'reviewProcurementRequest'])->whereNumber('requestId')->middleware(EnsureSchoolPermission::class.':inventory.procurement.review');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
                 ->prefix('office')
                 ->group(function (): void {
-                    Route::get('/correspondence', [OfficeLibraryController::class, 'correspondence']);
-                    Route::post('/correspondence', [OfficeLibraryController::class, 'createCorrespondence']);
-                    Route::get('/retention-policies', [OfficeLibraryController::class, 'retentionPolicies']);
-                    Route::post('/retention-policies', [OfficeLibraryController::class, 'createRetentionPolicy']);
-                    Route::get('/archive-documents', [OfficeLibraryController::class, 'archiveDocuments']);
-                    Route::post('/archive-documents', [ArchiveFileController::class, 'upload']);
-                    Route::get('/archive-documents/{documentId}/download', [ArchiveFileController::class, 'download'])->whereNumber('documentId');
-                    Route::post('/archive-documents/metadata', [OfficeLibraryController::class, 'registerArchiveDocument']);
-                    Route::post('/legal-holds', [OfficeLibraryController::class, 'placeLegalHold']);
-                    Route::post('/legal-holds/{holdId}/release', [OfficeLibraryController::class, 'releaseLegalHold'])->whereNumber('holdId');
+                    Route::get('/correspondence', [OfficeLibraryController::class, 'correspondence'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::post('/correspondence', [OfficeLibraryController::class, 'createCorrespondence'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::get('/retention-policies', [OfficeLibraryController::class, 'retentionPolicies'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::post('/retention-policies', [OfficeLibraryController::class, 'createRetentionPolicy'])->middleware(EnsureSchoolPermission::class.':operations.office.manage');
+                    Route::get('/archive-documents', [OfficeLibraryController::class, 'archiveDocuments'])->middleware(EnsureSchoolPermission::class.':operations.archive.view');
+                    Route::post('/archive-documents', [ArchiveFileController::class, 'upload'])->middleware(EnsureSchoolPermission::class.':operations.archive.manage');
+                    Route::get('/archive-documents/{documentId}/download', [ArchiveFileController::class, 'download'])->whereNumber('documentId')->middleware(EnsureSchoolPermission::class.':operations.archive.view');
+                    Route::post('/archive-documents/metadata', [OfficeLibraryController::class, 'registerArchiveDocument'])->middleware(EnsureSchoolPermission::class.':operations.archive.manage');
+                    Route::post('/legal-holds', [OfficeLibraryController::class, 'placeLegalHold'])->middleware(EnsureSchoolPermission::class.':operations.archive.legal_holds.manage');
+                    Route::post('/legal-holds/{holdId}/release', [OfficeLibraryController::class, 'releaseLegalHold'])->whereNumber('holdId')->middleware(EnsureSchoolPermission::class.':operations.archive.legal_holds.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')
                 ->prefix('library')
                 ->group(function (): void {
-                    Route::get('/books', [OfficeLibraryController::class, 'books']);
-                    Route::post('/books', [OfficeLibraryController::class, 'createBook']);
-                    Route::post('/books/{bookId}/copies', [OfficeLibraryController::class, 'createCopy'])->whereNumber('bookId');
-                    Route::get('/loans', [OfficeLibraryController::class, 'loans']);
-                    Route::post('/loans', [OfficeLibraryController::class, 'createLoan']);
-                    Route::post('/loans/{loanId}/return', [OfficeLibraryController::class, 'returnLoan'])->whereNumber('loanId');
+                    Route::get('/books', [OfficeLibraryController::class, 'books'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/books', [OfficeLibraryController::class, 'createBook'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/books/{bookId}/copies', [OfficeLibraryController::class, 'createCopy'])->whereNumber('bookId')->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::get('/loans', [OfficeLibraryController::class, 'loans'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/loans', [OfficeLibraryController::class, 'createLoan'])->middleware(EnsureSchoolPermission::class.':operations.library.manage');
+                    Route::post('/loans/{loanId}/return', [OfficeLibraryController::class, 'returnLoan'])->whereNumber('loanId')->middleware(EnsureSchoolPermission::class.':operations.library.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu,school_treasurer')
                 ->prefix('hr')
                 ->group(function (): void {
-                    Route::get('/contracts', [HumanResourcesController::class, 'contracts']);
-                    Route::post('/contracts', [HumanResourcesController::class, 'createContract']);
-                    Route::get('/leave-requests', [HumanResourcesController::class, 'leaveRequests']);
-                    Route::post('/leave-requests', [HumanResourcesController::class, 'createLeaveRequest']);
-                    Route::post('/leave-requests/{leaveId}/review', [HumanResourcesController::class, 'reviewLeaveRequest'])->whereNumber('leaveId');
-                    Route::get('/payroll-periods', [HumanResourcesController::class, 'payrollPeriods']);
-                    Route::post('/payroll-periods', [HumanResourcesController::class, 'createPayrollPeriod']);
-                    Route::get('/payroll-runs', [HumanResourcesController::class, 'payrollRuns']);
-                    Route::post('/payroll-runs', [HumanResourcesController::class, 'createPayrollRun']);
-                    Route::post('/payroll-runs/{runId}/submit', [HumanResourcesController::class, 'submitPayrollRun'])->whereNumber('runId');
+                    Route::get('/contracts', [HumanResourcesController::class, 'contracts'])->middleware(EnsureSchoolPermission::class.':hr.staff.manage');
+                    Route::post('/contracts', [HumanResourcesController::class, 'createContract'])->middleware(EnsureSchoolPermission::class.':hr.staff.manage');
+                    Route::get('/leave-requests', [HumanResourcesController::class, 'leaveRequests'])->middleware(EnsureSchoolPermission::class.':hr.leave.manage');
+                    Route::post('/leave-requests', [HumanResourcesController::class, 'createLeaveRequest'])->middleware(EnsureSchoolPermission::class.':hr.leave.manage');
+                    Route::post('/leave-requests/{leaveId}/review', [HumanResourcesController::class, 'reviewLeaveRequest'])->whereNumber('leaveId')->middleware(EnsureSchoolPermission::class.':hr.leave.manage');
+                    Route::get('/payroll-periods', [HumanResourcesController::class, 'payrollPeriods'])->middleware(EnsureSchoolPermission::class.':hr.payroll.view');
+                    Route::post('/payroll-periods', [HumanResourcesController::class, 'createPayrollPeriod'])->middleware(EnsureSchoolPermission::class.':hr.payroll.manage');
+                    Route::get('/payroll-runs', [HumanResourcesController::class, 'payrollRuns'])->middleware(EnsureSchoolPermission::class.':hr.payroll.view');
+                    Route::post('/payroll-runs', [HumanResourcesController::class, 'createPayrollRun'])->middleware(EnsureSchoolPermission::class.':hr.payroll.manage');
+                    Route::post('/payroll-runs/{runId}/submit', [HumanResourcesController::class, 'submitPayrollRun'])->whereNumber('runId')->middleware(EnsureSchoolPermission::class.':hr.payroll.manage');
                     Route::post('/payroll-runs/{runId}/approve', [HumanResourcesController::class, 'approvePayrollRun'])->whereNumber('runId')->middleware(EnsureSchoolPermission::class.':hr.payroll.approve');
                     Route::post('/payroll-runs/{runId}/paid', [HumanResourcesController::class, 'markPayrollPaid'])->whereNumber('runId')->middleware(EnsureSchoolPermission::class.':hr.payroll.mark_paid');
                 });
@@ -281,9 +275,9 @@ Route::prefix('v1')->group(function (): void {
                 ->prefix('curriculum')
                 ->group(function (): void {
                     Route::get('/', [CurriculumController::class, 'index']);
-                    Route::post('/', [CurriculumController::class, 'create']);
-                    Route::post('/{id}/submit', [CurriculumController::class, 'submit'])->whereNumber('id');
-                    Route::post('/{id}/review', [CurriculumController::class, 'review'])->whereNumber('id');
+                    Route::post('/', [CurriculumController::class, 'create'])->middleware(EnsureSchoolPermission::class.':academics.curriculum.manage');
+                    Route::post('/{id}/submit', [CurriculumController::class, 'submit'])->whereNumber('id')->middleware(EnsureSchoolPermission::class.':academics.curriculum.manage');
+                    Route::post('/{id}/review', [CurriculumController::class, 'review'])->whereNumber('id')->middleware(EnsureSchoolPermission::class.':academics.curriculum.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':principal')

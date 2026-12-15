@@ -62,16 +62,49 @@ final class SchoolAccessControlController extends Controller
             'granted' => ['required', 'boolean'],
         ]);
 
-        $now = now();
-        DB::connection('tenant')->table('role_permission_overrides')->updateOrInsert(
-            ['role_key' => $roleKey, 'permission_key' => $permissionKey],
-            [
-                'is_granted' => $data['granted'],
-                'updated_by' => $request->user()->id,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]
+        $connection = DB::connection('tenant');
+        abort_unless(
+            $connection->getSchemaBuilder()->hasTable('role_permission_overrides'),
+            409,
+            'Tenant schema is not up to date. Run the tenant migration command before managing role permissions.'
         );
+        $now = now();
+
+        $previous = $connection->transaction(function () use ($connection, $roleKey, $permissionKey, $data, $request, $now): ?bool {
+            $existing = $connection->table('role_permission_overrides')
+                ->where('role_key', $roleKey)
+                ->where('permission_key', $permissionKey)
+                ->lockForUpdate()
+                ->first();
+
+            $defaultRoles = config('school_permissions.roles', []);
+            $defaultPermissions = $defaultRoles[$roleKey] ?? [];
+            $defaultGranted = in_array('*', $defaultPermissions, true)
+                || in_array($permissionKey, $defaultPermissions, true);
+            $previous = $existing === null
+                ? $defaultGranted
+                : (bool) $existing->is_granted;
+
+            $values = [
+                'is_granted' => (bool) $data['granted'],
+                'updated_by' => $request->user()->id,
+                'updated_at' => $now,
+            ];
+
+            if ($existing) {
+                $connection->table('role_permission_overrides')
+                    ->where('id', $existing->id)
+                    ->update($values);
+            } else {
+                $connection->table('role_permission_overrides')->insert($values + [
+                    'role_key' => $roleKey,
+                    'permission_key' => $permissionKey,
+                    'created_at' => $now,
+                ]);
+            }
+
+            return $previous;
+        });
 
         $audit->record(
             'school.access_control.permission_updated',
@@ -79,7 +112,10 @@ final class SchoolAccessControlController extends Controller
             $context->id(),
             'role_permission_overrides',
             $roleKey.'.'.$permissionKey,
-            ['granted' => (bool) $data['granted']],
+            [
+                'previous_granted' => $previous,
+                'granted' => (bool) $data['granted'],
+            ],
             $request
         );
 
@@ -88,7 +124,10 @@ final class SchoolAccessControlController extends Controller
             'data' => [
                 'role_key' => $roleKey,
                 'permission_key' => $permissionKey,
+                'default_granted' => in_array('*', config('school_permissions.roles', [])[$roleKey] ?? [], true)
+                    || in_array($permissionKey, config('school_permissions.roles', [])[$roleKey] ?? [], true),
                 'granted' => (bool) $data['granted'],
+                'overridden' => true,
             ],
         ]);
     }

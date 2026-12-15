@@ -47,6 +47,11 @@ final class ProvisionTenant extends Command
             return self::FAILURE;
         }
 
+        if (Tenant::query()->exists()) {
+            $this->error('This installation supports one school only. A school is already configured.');
+            return self::FAILURE;
+        }
+
         $suffix = substr(hash('sha256', $slug), 0, 10);
         $database = 'school_'.$suffix;
         $username = 'school_'.$suffix;
@@ -126,7 +131,7 @@ final class ProvisionTenant extends Command
             }
 
             report($exception);
-            $this->error('Tenant provisioning failed. The partial tenant was cleaned up where possible.');
+            $this->error('Tenant provisioning failed: '.$exception->getMessage());
             return self::FAILURE;
         }
     }

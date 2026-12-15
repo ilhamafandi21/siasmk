@@ -19,6 +19,15 @@ final class EnsureSchoolPermission
             return response()->json(['message' => 'Forbidden for the current school permission.'], 403);
         }
 
+        $isPlatformAdministrator = $user->platformRoles()
+            ->where('status', 'active')
+            ->whereIn('role_key', ['platform_super_admin', 'platform_admin'])
+            ->exists();
+
+        if ($isPlatformAdministrator) {
+            return $next($request);
+        }
+
         $roles = $user->tenantMemberships()
             ->where('tenant_id', $tenantId)
             ->where('status', 'active')

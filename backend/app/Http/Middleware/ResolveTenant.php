@@ -26,6 +26,29 @@ final class ResolveTenant
 
         // Header is only a tenant selector. Membership is always checked against the platform DB.
         $slug = $request->header('X-Tenant-Slug');
+        $isPlatformAdministrator = $user->platformRoles()
+            ->where('status', 'active')
+            ->whereIn('role_key', ['platform_super_admin', 'platform_admin'])
+            ->exists();
+
+        if ($isPlatformAdministrator && $slug) {
+            $tenant = Tenant::query()
+                ->where('slug', $slug)
+                ->where('status', 'active')
+                ->first();
+
+            if ($tenant) {
+                try {
+                    $this->connections->connect($tenant);
+                    $this->context->set($tenant);
+                    return $next($request);
+                } finally {
+                    $this->context->clear();
+                    $this->connections->disconnect();
+                }
+            }
+        }
+
         $membershipQuery = $user->tenantMemberships()
             ->where('status', 'active')
             ->with('tenant');

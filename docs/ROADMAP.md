@@ -13,9 +13,9 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Tenant membership verification, isolated PostgreSQL connections, request context cleanup.
 - [x] Platform/school roles, append-only platform audit events.
 - [x] Single-use invitations for student, guardian and staff accounts.
-- [~] Public school registration requests, platform review UI/API, approved tenant provisioning CLI and first School Administrator bootstrap CLI. Contact verification, self-service provisioning and automated account invitation delivery remain outstanding.
-- [x] TOTP MFA setup/confirmation/disable, one-time recovery codes, rate-limited password recovery and session revocation on reset.
-- [~] Permission catalogue and role defaults for high-risk finance, Dapodik, privacy, payroll, grading, curriculum and procurement actions; school-specific overrides, full endpoint coverage, organizational scopes and support grants/break-glass workflow remain outstanding.
+- [x] Single-school setup through the administrator UI; the configured school is created once and opened automatically. Public school registration and platform review workflows are not part of this deployment model.
+- [x] Password-only authentication, rate-limited password recovery and session revocation on reset.
+- [~] Permission catalogue and role defaults for high-risk finance reporting, finance operations, Dapodik, privacy incidents, data-subject requests and consent-management actions, payroll management/approval/payment, curriculum management/activation, grading and procurement actions; tenant-scoped role overrides with an administrator matrix UI, audit events, and route-wiring regression coverage for 68 route/method/permission combinations across finance, privacy, HR, curriculum, assets, inventory, office, archive and library are implemented. Full endpoint coverage, authenticated tenant-isolation integration tests, organizational scopes and support grants/break-glass workflow remain outstanding.
 - [ ] Queue tenant-context lifecycle hooks, tamper-evident external audit sink and cross-tenant penetration tests.
 
 ## R2 — School setup and academic core (partial)
@@ -40,10 +40,10 @@ A feature is considered implemented only when the code, migration, authorization
 ## R4 — Administration and operations (partial)
 - [x] Chart of accounts, fiscal periods, journal entries with balanced debit/credit posting, student invoices, manual payments and refund approvals.
 - [x] Signed, idempotent payment webhook receiver.
-- [x] Staff contracts, leave requests and payroll runs with manual earnings/deductions and approval/payment states.
-- [x] Asset register, asset assignment/return, inventory ledger with stock-negative prevention, procurement request review and maintenance work orders.
-- [x] Incoming/outgoing correspondence records, private local archive upload/download, retention metadata and legal holds.
-- [x] Library catalogue, copy tracking, loans and returns.
+- [~] Staff contracts and leave requests are permission-gated for Principal/School TU; payroll viewing is limited to Principal/Treasurer and payroll mutation retains separate management/approval/payment permissions. Payroll runs still use manual earnings/deductions; statutory payroll compliance remains outstanding.
+- [~] Asset register, asset assignment/return, inventory ledger with stock-negative prevention, procurement request review and maintenance work orders are implemented; granular permission gates now cover 27 asset, inventory, office, archive and library routes. Procurement receiving, vendor management, depreciation runs, maintenance completion and inventory stock counts remain outstanding.
+- [x] Incoming/outgoing correspondence records, private local archive upload/download, retention metadata and legal holds, with granular office/archive permissions.
+- [x] Library catalogue, copy tracking, loans and returns, with library-management permission gates.
 - [~] Read-only trial balance, income statement and balance sheet APIs with date filters.
 - [ ] Provider-specific payment checkout/settlement/refund adapters, bank reconciliation, budgets, closing entries and complete double-entry source automation.
 - [ ] Payroll components, attendance-to-payroll integration, statutory PPh21/BPJS workflow (manual external deductions only for now).
@@ -62,7 +62,7 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Consent records, data-subject request tracking and security incident register.
 - [x] Append-only platform audit events and encrypted tenant integration credentials.
 - [ ] Automated privacy fulfilment/deletion workflow, data classification enforcement, DPIA/ROPA, incident playbooks and regulatory notification controls.
-- [~] TOTP MFA and password recovery are implemented; enforceable MFA policy, secret rotation, malware scanning, TLS deployment, backup/PITR, restore drills, disaster recovery, monitoring, SLO/RPO/RTO and load testing remain outstanding.
+- [~] Password recovery is implemented; malware scanning, TLS deployment, backup/PITR, restore drills, disaster recovery, monitoring, SLO/RPO/RTO and load testing remain outstanding.
 - [ ] WCAG 2.2 AA audit, localization QA, migration rehearsal, security review and formal acceptance.
 
 ## Definition of done

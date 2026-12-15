@@ -2,7 +2,7 @@
 
 SIASMK uses two authorization layers on school APIs:
 
-1. Tenant membership and role middleware establish that the signed-in user has an active role in the resolved school.
+1. The platform administrator role or an active school membership establishes that the signed-in user may access the configured school. Platform administrators have full school access.
 2. Fine-grained permission middleware gates selected sensitive actions using the active role set for that tenant.
 
 Permissions are additive across a user's active memberships in the same tenant. A membership in another tenant is never considered. Unknown roles and permission keys are denied. The School Administrator default role is granted every permission in the current catalogue.
