@@ -29,6 +29,7 @@ return [
             'academics.report_cards.publish',
             'academics.grades.lock',
             'academics.grades.change_review',
+            'academics.curriculum.manage',
             'academics.curriculum.activate',
             'inventory.procurement.review',
         ],
@@ -43,6 +44,7 @@ return [
         ],
         'school_tu' => ['inventory.procurement.review'],
         'vice_principal_curriculum' => [
+            'academics.curriculum.manage',
             'academics.report_cards.approve',
             'academics.report_cards.publish',
             'academics.grades.lock',
@@ -71,6 +73,7 @@ return [
         'academics.report_cards.publish',
         'academics.grades.lock',
         'academics.grades.change_review',
+        'academics.curriculum.manage',
         'academics.curriculum.activate',
         'inventory.procurement.review',
     ],

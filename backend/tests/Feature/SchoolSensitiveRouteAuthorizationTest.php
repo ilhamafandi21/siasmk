@@ -41,6 +41,9 @@ class SchoolSensitiveRouteAuthorizationTest extends TestCase
             ['POST', '/api/v1/school/hr/payroll-runs/1/submit', 'hr.payroll.manage'],
             ['POST', '/api/v1/school/hr/payroll-runs/1/approve', 'hr.payroll.approve'],
             ['POST', '/api/v1/school/hr/payroll-runs/1/paid', 'hr.payroll.mark_paid'],
+            ['POST', '/api/v1/school/curriculum', 'academics.curriculum.manage'],
+            ['POST', '/api/v1/school/curriculum/1/submit', 'academics.curriculum.manage'],
+            ['POST', '/api/v1/school/curriculum/1/review', 'academics.curriculum.manage'],
             ['POST', '/api/v1/school/curriculum/1/activate', 'academics.curriculum.activate'],
         ];
 

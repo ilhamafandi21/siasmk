@@ -42,6 +42,13 @@ class SchoolPermissionTest extends TestCase
         $this->assertFalse(SchoolPermission::allows(['teacher'], 'hr.payroll.manage'));
     }
 
+    public function test_curriculum_management_is_limited_to_curriculum_leadership_defaults(): void
+    {
+        $this->assertTrue(SchoolPermission::allows(['principal'], 'academics.curriculum.manage'));
+        $this->assertTrue(SchoolPermission::allows(['vice_principal_curriculum'], 'academics.curriculum.manage'));
+        $this->assertFalse(SchoolPermission::allows(['teacher'], 'academics.curriculum.manage'));
+    }
+
     public function test_unknown_roles_and_permissions_are_denied(): void
     {
         $this->assertFalse(SchoolPermission::allows(['unknown_role'], 'finance.journals.post'));

@@ -281,9 +281,9 @@ Route::prefix('v1')->group(function (): void {
                 ->prefix('curriculum')
                 ->group(function (): void {
                     Route::get('/', [CurriculumController::class, 'index']);
-                    Route::post('/', [CurriculumController::class, 'create']);
-                    Route::post('/{id}/submit', [CurriculumController::class, 'submit'])->whereNumber('id');
-                    Route::post('/{id}/review', [CurriculumController::class, 'review'])->whereNumber('id');
+                    Route::post('/', [CurriculumController::class, 'create'])->middleware(EnsureSchoolPermission::class.':academics.curriculum.manage');
+                    Route::post('/{id}/submit', [CurriculumController::class, 'submit'])->whereNumber('id')->middleware(EnsureSchoolPermission::class.':academics.curriculum.manage');
+                    Route::post('/{id}/review', [CurriculumController::class, 'review'])->whereNumber('id')->middleware(EnsureSchoolPermission::class.':academics.curriculum.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':principal')
