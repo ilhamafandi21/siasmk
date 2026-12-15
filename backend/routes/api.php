@@ -147,8 +147,8 @@ Route::prefix('v1')->group(function (): void {
                 ->prefix('privacy')
                 ->group(function (): void {
                     Route::get('/consents', [DataGovernanceController::class, 'consents']);
-                    Route::post('/consents', [DataGovernanceController::class, 'grantConsent']);
-                    Route::post('/consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawConsent'])->whereNumber('consentId');
+                    Route::post('/consents', [DataGovernanceController::class, 'grantConsent'])->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
+                    Route::post('/consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawConsent'])->whereNumber('consentId')->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
                     Route::get('/data-subject-requests', [DataGovernanceController::class, 'dataSubjectRequests']);
                     Route::post('/data-subject-requests', [DataGovernanceController::class, 'createDataSubjectRequest'])->middleware(EnsureSchoolPermission::class.':privacy.data_subject_requests.manage');
                     Route::post('/data-subject-requests/{requestId}/update', [DataGovernanceController::class, 'updateDataSubjectRequest'])->whereNumber('requestId')->middleware(EnsureSchoolPermission::class.':privacy.data_subject_requests.manage');
@@ -156,8 +156,8 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident'])->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
                     Route::patch('/security-incidents/{incidentId}', [DataGovernanceController::class, 'updateSecurityIncident'])->whereNumber('incidentId')->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
                     Route::get('/whatsapp-consents', [DataGovernanceController::class, 'whatsappConsents']);
-                    Route::post('/whatsapp-consents', [DataGovernanceController::class, 'recordWhatsappConsent']);
-                    Route::post('/whatsapp-consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawWhatsappConsent'])->whereNumber('consentId');
+                    Route::post('/whatsapp-consents', [DataGovernanceController::class, 'recordWhatsappConsent'])->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
+                    Route::post('/whatsapp-consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawWhatsappConsent'])->whereNumber('consentId')->middleware(EnsureSchoolPermission::class.':privacy.consents.manage');
                 });
 
             Route::middleware(EnsureSchoolRole::class.':school_administrator,principal,school_tu')

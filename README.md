@@ -55,7 +55,7 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Work is tracked in [PR #1](https://github.com/ilhamafandi21/siasmk/pull/1). This branch is not merged into `main` and is not production-certified.
 
 ### 2026-12-15 — Sensitive route authorization regression coverage
-- Added `SchoolSensitiveRouteAuthorizationTest` to assert that 15 high-risk school API routes retain their expected permission middleware (finance, report cards, privacy incidents, Dapodik apply, procurement review, payroll approval/payment, and curriculum activation).
+- Added `SchoolSensitiveRouteAuthorizationTest` to assert that 18 high-risk school API routes retain their expected permission middleware (finance, report cards, privacy incidents, Dapodik apply, procurement review, payroll approval/payment, and curriculum activation).
 - This is a route-configuration regression test: it protects middleware wiring but does not replace authenticated tenant-isolation/integration tests or a full endpoint authorization audit.
 - The change is committed to `feature/tenant-permission-management`; CI must complete on the resulting branch head before this test is considered verified.
 
@@ -68,3 +68,10 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Added the catalogued `privacy.data_subject_requests.manage` permission and granted it by default to the Principal role; School Administrator retains access through the wildcard default.
 - Protected data-subject request creation and status/response handling with the new permission.
 - Extended the route-wiring regression test to cover both endpoints. This narrows the authorization gap for privacy-rights request handling, but does not certify all consent, retention, archive, or privacy workflows.
+
+
+### 2026-12-15 — Consent mutation authorization
+- Added the missing `privacy.data_subject_requests.manage` entry to the permission catalogue and removed a duplicated Principal default entry found during the follow-up audit.
+- Added `privacy.consents.manage` to the permission catalogue and Principal defaults.
+- Protected school consent grant/withdraw and WhatsApp consent opt-in/opt-out mutation routes with the consent-management permission; read-only consent routes remain role-gated.
+- Extended the route-wiring regression test from 18 to 22 protected high-risk routes. This remains a route-configuration check, not authenticated tenant-isolation proof.
