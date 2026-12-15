@@ -88,3 +88,9 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Protected payroll-period creation, payroll-run creation and payroll submission. Approval and marking-paid retain their separate permissions to preserve the approval/payment separation.
 - Added role-default tests proving the permission is available to Principal and Treasurer but not School TU or Teacher.
 - Expanded route-wiring regression coverage from 28 to 31 protected endpoints. Payroll calculation, statutory compliance and authenticated tenant tests remain outstanding.
+
+
+### 2026-12-15 — Curriculum lifecycle authorization
+- Added `academics.curriculum.manage` to the permission catalogue and Principal/Vice Principal Curriculum defaults.
+- Protected curriculum creation, submission for review and review decisions; curriculum activation retains its separate Principal-only permission.
+- Added role-default tests and expanded route-wiring regression coverage from 31 to 34 protected endpoints.
