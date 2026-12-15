@@ -63,3 +63,8 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Applied the existing `privacy.incidents.manage` permission to both creation and update of security incidents. Previously, incident updates were permission-gated but creation relied only on the surrounding school-role middleware.
 - Extended the route-wiring regression test to cover the incident creation endpoint as well.
 - This closes a specific authorization inconsistency; it does not certify all privacy/data-governance endpoints or replace authenticated tenant-isolation tests.
+
+### 2026-12-15 — Data subject request authorization
+- Added the catalogued `privacy.data_subject_requests.manage` permission and granted it by default to the Principal role; School Administrator retains access through the wildcard default.
+- Protected data-subject request creation and status/response handling with the new permission.
+- Extended the route-wiring regression test to cover both endpoints. This narrows the authorization gap for privacy-rights request handling, but does not certify all consent, retention, archive, or privacy workflows.
