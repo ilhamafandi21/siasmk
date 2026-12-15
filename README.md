@@ -94,3 +94,11 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Added `academics.curriculum.manage` to the permission catalogue and Principal/Vice Principal Curriculum defaults.
 - Protected curriculum creation, submission for review and review decisions; curriculum activation retains its separate Principal-only permission.
 - Added role-default tests and expanded route-wiring regression coverage from 31 to 34 protected endpoints.
+
+
+### 2026-12-15 — Operational module authorization
+- Added catalogued permissions for assets, inventory, office correspondence/retention, archive read/write/legal holds and library operations.
+- Applied permission middleware to asset and inventory access, stock transactions, correspondence, retention policies, archive listing/download/upload/metadata, legal-hold lifecycle, and library catalogue/loan routes.
+- Preserved existing role middleware and existing procurement-review permission. Legal-hold management is intentionally limited to Principal and School Administrator defaults.
+- Added role-default tests and expanded route-wiring regression coverage from 34 to 61 route/method/permission combinations.
+- This does not replace future resource-level ownership checks or authenticated tenant-isolation tests.
