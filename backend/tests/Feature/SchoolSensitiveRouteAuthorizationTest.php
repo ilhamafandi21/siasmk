@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Http\\Middleware\\EnsureSchoolPermission;
-use Illuminate\\Http\\Request;
-use Tests\\TestCase;
+use App\Http\Middleware\EnsureSchoolPermission;
+use Illuminate\Http\Request;
+use Tests\TestCase;
 
 class SchoolSensitiveRouteAuthorizationTest extends TestCase
 {
