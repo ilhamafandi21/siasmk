@@ -75,3 +75,9 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Added `privacy.consents.manage` to the permission catalogue and Principal defaults.
 - Protected school consent grant/withdraw and WhatsApp consent opt-in/opt-out mutation routes with the consent-management permission; read-only consent routes remain role-gated.
 - Extended the route-wiring regression test from 18 to 22 protected high-risk routes. This remains a route-configuration check, not authenticated tenant-isolation proof.
+
+
+### 2026-12-15 — Finance mutation authorization
+- Added `finance.operations.manage` to the permission catalogue and the Principal and School Treasurer defaults; School Administrator retains wildcard access.
+- Protected account creation, fiscal-period creation, journal-entry drafting/line entry, invoice creation and refund requests with the new permission. Posting, payment recording, period closing and refund approval retain their separate existing permissions.
+- Expanded route-wiring regression coverage from 22 to 28 protected endpoints. Authenticated tenant authorization and business-rule integration tests remain separate work.
