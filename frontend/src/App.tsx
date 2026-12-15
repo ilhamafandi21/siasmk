@@ -6,7 +6,7 @@ type Membership = { tenant_id: number; school: string; slug: string; role: strin
 type User = { id: number; name: string; username: string; email: string; memberships: Membership[]; platform_roles?: string[]; mfa_enabled?: boolean };
 type Row = Record<string, unknown>;
 type Page<T> = { data: T[]; current_page?: number; last_page?: number; total?: number };
-type Tab = 'overview' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning' | 'studentLearning';
+type Tab = 'overview' | 'accessControl' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning' | 'studentLearning';
 
 const academicResources = [
   ['academic-years', 'Tahun Ajaran'], ['semesters', 'Semester'], ['study-programs', 'Program Keahlian'],
@@ -24,6 +24,7 @@ const roleLabels: Record<string, string> = {
 
 const navigation: { id: Tab; label: string; roles?: string[] }[] = [
   { id: 'overview', label: 'Ringkasan' },
+  { id: 'accessControl', label: 'Hak Akses Role', roles: ['school_administrator'] },
   { id: 'academic', label: 'Akademik', roles: ['school_administrator', 'principal', 'vice_principal_curriculum', 'teacher', 'homeroom_teacher', 'school_tu', 'school_treasurer'] },
   { id: 'students', label: 'Data Siswa', roles: ['school_administrator', 'principal', 'school_tu'] },
   { id: 'staff', label: 'Data Guru & Pegawai', roles: ['school_administrator', 'principal', 'school_tu'] },
@@ -87,6 +88,7 @@ function App() {
     setNotice('');
     try {
       let path = '';
+      if (tab === 'accessControl') path = '/school/access-control/role-permissions';
       if (tab === 'academic') path = `/school/academic/${resource}`;
       if (tab === 'students') path = '/school/students';
       if (tab === 'staff') path = '/school/staff';
@@ -273,6 +275,8 @@ function App() {
     <main className="workspace">
       <header className="workspace-header"><div><p className="eyebrow">SISTEM INFORMASI AKADEMIK & MANAJEMEN SMK</p><h1>{navigation.find((item) => item.id === tab)?.label ?? 'Ringkasan'}</h1></div><div className="user-chip">{isPlatformAdmin && <button className="secondary-button" onClick={() => { setTenantSlug(''); sessionStorage.removeItem('siasmk_tenant'); }}>Platform</button>}<span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
+
+      {tab === 'accessControl' && <SchoolAccessControlPanel token={token} tenantSlug={tenantSlug} onNotice={setNotice} />}
 
       {tab === 'overview' && <><section className="welcome-card"><p className="eyebrow">SELAMAT DATANG</p><h2>{user.name}</h2><p>Anda sedang mengakses <strong>{activeMembership.school}</strong>. Data operasional sekolah dipisahkan pada database khusus sekolah ini.</p><div className="overview-stats"><div><small>Peran aktif</small><strong>{roles.map((role) => roleLabels[role] ?? role).join(', ')}</strong></div><div><small>Status API</small><strong>{health === 'online' ? 'Terhubung' : 'Memeriksa'}</strong></div><div><small>Isolasi data</small><strong>Database per sekolah</strong></div></div></section><AccountSecurityPanel token={token} enabled={!!user.mfa_enabled} onEnabledChange={(enabled) => { const updated = { ...user, mfa_enabled: enabled }; setUser(updated); sessionStorage.setItem('siasmk_user', JSON.stringify(updated)); }} onNotice={setNotice} /></>}
 
