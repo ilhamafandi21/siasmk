@@ -65,12 +65,20 @@ final class SchoolAccessControlController extends Controller
         $connection = DB::connection('tenant');
         $now = now();
 
-        $connection->transaction(function () use ($connection, $roleKey, $permissionKey, $data, $request, $now): void {
+        $previous = $connection->transaction(function () use ($connection, $roleKey, $permissionKey, $data, $request, $now): ?bool {
             $existing = $connection->table('role_permission_overrides')
                 ->where('role_key', $roleKey)
                 ->where('permission_key', $permissionKey)
                 ->lockForUpdate()
                 ->first();
+
+            $defaultRoles = config('school_permissions.roles', []);
+            $defaultPermissions = $defaultRoles[$roleKey] ?? [];
+            $defaultGranted = in_array('*', $defaultPermissions, true)
+                || in_array($permissionKey, $defaultPermissions, true);
+            $previous = $existing === null
+                ? $defaultGranted
+                : (bool) $existing->is_granted;
 
             $values = [
                 'is_granted' => (bool) $data['granted'],
@@ -89,6 +97,8 @@ final class SchoolAccessControlController extends Controller
                     'created_at' => $now,
                 ]);
             }
+
+            return $previous;
         });
 
         $audit->record(
@@ -97,7 +107,10 @@ final class SchoolAccessControlController extends Controller
             $context->id(),
             'role_permission_overrides',
             $roleKey.'.'.$permissionKey,
-            ['granted' => (bool) $data['granted']],
+            [
+                'previous_granted' => $previous,
+                'granted' => (bool) $data['granted'],
+            ],
             $request
         );
 
@@ -106,7 +119,10 @@ final class SchoolAccessControlController extends Controller
             'data' => [
                 'role_key' => $roleKey,
                 'permission_key' => $permissionKey,
+                'default_granted' => in_array('*', config('school_permissions.roles', [])[$roleKey] ?? [], true)
+                    || in_array($permissionKey, config('school_permissions.roles', [])[$roleKey] ?? [], true),
                 'granted' => (bool) $data['granted'],
+                'overridden' => true,
             ],
         ]);
     }
