@@ -20,6 +20,8 @@ return [
             'finance.refunds.approve',
             'dapodik.import.apply',
             'privacy.incidents.manage',
+        'privacy.data_subject_requests.manage',
+            'privacy.data_subject_requests.manage',
             'hr.payroll.approve',
             'academics.report_cards.approve',
             'academics.report_cards.publish',
