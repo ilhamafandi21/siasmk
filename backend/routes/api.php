@@ -263,10 +263,10 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('/leave-requests', [HumanResourcesController::class, 'createLeaveRequest']);
                     Route::post('/leave-requests/{leaveId}/review', [HumanResourcesController::class, 'reviewLeaveRequest'])->whereNumber('leaveId');
                     Route::get('/payroll-periods', [HumanResourcesController::class, 'payrollPeriods']);
-                    Route::post('/payroll-periods', [HumanResourcesController::class, 'createPayrollPeriod']);
+                    Route::post('/payroll-periods', [HumanResourcesController::class, 'createPayrollPeriod'])->middleware(EnsureSchoolPermission::class.':hr.payroll.manage');
                     Route::get('/payroll-runs', [HumanResourcesController::class, 'payrollRuns']);
-                    Route::post('/payroll-runs', [HumanResourcesController::class, 'createPayrollRun']);
-                    Route::post('/payroll-runs/{runId}/submit', [HumanResourcesController::class, 'submitPayrollRun'])->whereNumber('runId');
+                    Route::post('/payroll-runs', [HumanResourcesController::class, 'createPayrollRun'])->middleware(EnsureSchoolPermission::class.':hr.payroll.manage');
+                    Route::post('/payroll-runs/{runId}/submit', [HumanResourcesController::class, 'submitPayrollRun'])->whereNumber('runId')->middleware(EnsureSchoolPermission::class.':hr.payroll.manage');
                     Route::post('/payroll-runs/{runId}/approve', [HumanResourcesController::class, 'approvePayrollRun'])->whereNumber('runId')->middleware(EnsureSchoolPermission::class.':hr.payroll.approve');
                     Route::post('/payroll-runs/{runId}/paid', [HumanResourcesController::class, 'markPayrollPaid'])->whereNumber('runId')->middleware(EnsureSchoolPermission::class.':hr.payroll.mark_paid');
                 });

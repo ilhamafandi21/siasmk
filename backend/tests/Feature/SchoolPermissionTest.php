@@ -34,6 +34,14 @@ class SchoolPermissionTest extends TestCase
         ));
     }
 
+    public function test_payroll_management_is_limited_to_principal_and_treasurer_defaults(): void
+    {
+        $this->assertTrue(SchoolPermission::allows(['principal'], 'hr.payroll.manage'));
+        $this->assertTrue(SchoolPermission::allows(['school_treasurer'], 'hr.payroll.manage'));
+        $this->assertFalse(SchoolPermission::allows(['school_tu'], 'hr.payroll.manage'));
+        $this->assertFalse(SchoolPermission::allows(['teacher'], 'hr.payroll.manage'));
+    }
+
     public function test_unknown_roles_and_permissions_are_denied(): void
     {
         $this->assertFalse(SchoolPermission::allows(['unknown_role'], 'finance.journals.post'));
