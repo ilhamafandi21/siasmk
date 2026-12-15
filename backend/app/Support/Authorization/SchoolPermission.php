@@ -20,6 +20,10 @@ final class SchoolPermission
             return false;
         }
 
+        if ($roles === []) {
+            return false;
+        }
+
         $overrides = DB::connection('tenant')
             ->table('role_permission_overrides')
             ->whereIn('role_key', array_unique($roles))
