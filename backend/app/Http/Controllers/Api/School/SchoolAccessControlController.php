@@ -62,16 +62,34 @@ final class SchoolAccessControlController extends Controller
             'granted' => ['required', 'boolean'],
         ]);
 
+        $connection = DB::connection('tenant');
         $now = now();
-        DB::connection('tenant')->table('role_permission_overrides')->updateOrInsert(
-            ['role_key' => $roleKey, 'permission_key' => $permissionKey],
-            [
-                'is_granted' => $data['granted'],
+
+        $connection->transaction(function () use ($connection, $roleKey, $permissionKey, $data, $request, $now): void {
+            $existing = $connection->table('role_permission_overrides')
+                ->where('role_key', $roleKey)
+                ->where('permission_key', $permissionKey)
+                ->lockForUpdate()
+                ->first();
+
+            $values = [
+                'is_granted' => (bool) $data['granted'],
                 'updated_by' => $request->user()->id,
-                'created_at' => $now,
                 'updated_at' => $now,
-            ]
-        );
+            ];
+
+            if ($existing) {
+                $connection->table('role_permission_overrides')
+                    ->where('id', $existing->id)
+                    ->update($values);
+            } else {
+                $connection->table('role_permission_overrides')->insert($values + [
+                    'role_key' => $roleKey,
+                    'permission_key' => $permissionKey,
+                    'created_at' => $now,
+                ]);
+            }
+        });
 
         $audit->record(
             'school.access_control.permission_updated',
