@@ -150,8 +150,8 @@ Route::prefix('v1')->group(function (): void {
                     Route::post('/consents', [DataGovernanceController::class, 'grantConsent']);
                     Route::post('/consents/{consentId}/withdraw', [DataGovernanceController::class, 'withdrawConsent'])->whereNumber('consentId');
                     Route::get('/data-subject-requests', [DataGovernanceController::class, 'dataSubjectRequests']);
-                    Route::post('/data-subject-requests', [DataGovernanceController::class, 'createDataSubjectRequest']);
-                    Route::post('/data-subject-requests/{requestId}/update', [DataGovernanceController::class, 'updateDataSubjectRequest'])->whereNumber('requestId');
+                    Route::post('/data-subject-requests', [DataGovernanceController::class, 'createDataSubjectRequest'])->middleware(EnsureSchoolPermission::class.':privacy.data_subject_requests.manage');
+                    Route::post('/data-subject-requests/{requestId}/update', [DataGovernanceController::class, 'updateDataSubjectRequest'])->whereNumber('requestId')->middleware(EnsureSchoolPermission::class.':privacy.data_subject_requests.manage');
                     Route::get('/security-incidents', [DataGovernanceController::class, 'securityIncidents']);
                     Route::post('/security-incidents', [DataGovernanceController::class, 'createSecurityIncident'])->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
                     Route::patch('/security-incidents/{incidentId}', [DataGovernanceController::class, 'updateSecurityIncident'])->whereNumber('incidentId')->middleware(EnsureSchoolPermission::class.':privacy.incidents.manage');
