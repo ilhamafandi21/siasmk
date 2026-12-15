@@ -16,6 +16,7 @@ return [
         'school_administrator' => ['*'],
         'principal' => [
             'finance.reports.view',
+            'finance.operations.manage',
             'finance.periods.close',
             'finance.refunds.approve',
             'dapodik.import.apply',
@@ -32,6 +33,7 @@ return [
         ],
         'school_treasurer' => [
             'finance.reports.view',
+            'finance.operations.manage',
             'finance.journals.post',
             'finance.payments.record',
             'finance.periods.close',
@@ -51,6 +53,7 @@ return [
     ],
     'catalog' => [
         'finance.reports.view',
+        'finance.operations.manage',
         'finance.periods.close',
         'finance.journals.post',
         'finance.payments.record',

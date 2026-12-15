@@ -15,7 +15,7 @@ A feature is considered implemented only when the code, migration, authorization
 - [x] Single-use invitations for student, guardian and staff accounts.
 - [~] Public school registration requests, platform review UI/API, approved tenant provisioning CLI and first School Administrator bootstrap CLI. Contact verification, self-service provisioning and automated account invitation delivery remain outstanding.
 - [x] TOTP MFA setup/confirmation/disable, one-time recovery codes, rate-limited password recovery and session revocation on reset.
-- [~] Permission catalogue and role defaults for high-risk finance, Dapodik, privacy incidents, data-subject requests and consent-management actions, payroll, grading, curriculum and procurement actions; tenant-scoped role overrides with an administrator matrix UI, audit events, and route-wiring regression coverage for 22 high-risk endpoints are implemented. Full endpoint coverage, authenticated tenant-isolation integration tests, organizational scopes and support grants/break-glass workflow remain outstanding.
+- [~] Permission catalogue and role defaults for high-risk finance reporting, finance operations, Dapodik, privacy incidents, data-subject requests and consent-management actions, payroll, grading, curriculum and procurement actions; tenant-scoped role overrides with an administrator matrix UI, audit events, and route-wiring regression coverage for 28 high-risk endpoints are implemented. Full endpoint coverage, authenticated tenant-isolation integration tests, organizational scopes and support grants/break-glass workflow remain outstanding.
 - [ ] Queue tenant-context lifecycle hooks, tamper-evident external audit sink and cross-tenant penetration tests.
 
 ## R2 — School setup and academic core (partial)

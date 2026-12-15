@@ -191,18 +191,18 @@ Route::prefix('v1')->group(function (): void {
                     Route::get('/reports/trial-balance', [FinanceController::class, 'trialBalance'])->middleware(EnsureSchoolPermission::class.':finance.reports.view');
                     Route::get('/reports/income-statement', [FinanceController::class, 'incomeStatement'])->middleware(EnsureSchoolPermission::class.':finance.reports.view');
                     Route::get('/reports/balance-sheet', [FinanceController::class, 'balanceSheet'])->middleware(EnsureSchoolPermission::class.':finance.reports.view');
-                    Route::post('/accounts', [FinanceController::class, 'createAccount']);
+                    Route::post('/accounts', [FinanceController::class, 'createAccount'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::get('/fiscal-periods', [FinanceController::class, 'fiscalPeriods']);
-                    Route::post('/fiscal-periods', [FinanceController::class, 'createFiscalPeriod']);
+                    Route::post('/fiscal-periods', [FinanceController::class, 'createFiscalPeriod'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/fiscal-periods/{periodId}/close', [FinanceController::class, 'closeFiscalPeriod'])->whereNumber('periodId')->middleware(EnsureSchoolPermission::class.':finance.periods.close');
                     Route::get('/journal-entries', [FinanceController::class, 'journalEntries']);
-                    Route::post('/journal-entries', [FinanceController::class, 'createJournalEntry']);
-                    Route::post('/journal-entries/{entryId}/lines', [FinanceController::class, 'addJournalLine'])->whereNumber('entryId');
+                    Route::post('/journal-entries', [FinanceController::class, 'createJournalEntry'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
+                    Route::post('/journal-entries/{entryId}/lines', [FinanceController::class, 'addJournalLine'])->whereNumber('entryId')->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/journal-entries/{entryId}/post', [FinanceController::class, 'postJournalEntry'])->whereNumber('entryId')->middleware(EnsureSchoolPermission::class.':finance.journals.post');
                     Route::get('/invoices', [FinanceController::class, 'invoices']);
-                    Route::post('/invoices', [FinanceController::class, 'createInvoice']);
+                    Route::post('/invoices', [FinanceController::class, 'createInvoice'])->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/payments', [FinanceController::class, 'recordPayment'])->middleware(EnsureSchoolPermission::class.':finance.payments.record');
-                    Route::post('/payments/{paymentId}/refunds', [FinanceController::class, 'requestRefund'])->whereNumber('paymentId');
+                    Route::post('/payments/{paymentId}/refunds', [FinanceController::class, 'requestRefund'])->whereNumber('paymentId')->middleware(EnsureSchoolPermission::class.':finance.operations.manage');
                     Route::post('/refunds/{refundId}/review', [FinanceController::class, 'reviewRefund'])->whereNumber('refundId')->middleware(EnsureSchoolPermission::class.':finance.refunds.approve');
                 });
 
