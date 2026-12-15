@@ -58,3 +58,8 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Added `SchoolSensitiveRouteAuthorizationTest` to assert that 15 high-risk school API routes retain their expected permission middleware (finance, report cards, privacy incidents, Dapodik apply, procurement review, payroll approval/payment, and curriculum activation).
 - This is a route-configuration regression test: it protects middleware wiring but does not replace authenticated tenant-isolation/integration tests or a full endpoint authorization audit.
 - The change is committed to `feature/tenant-permission-management`; CI must complete on the resulting branch head before this test is considered verified.
+
+### 2026-12-15 — Privacy incident creation authorization
+- Applied the existing `privacy.incidents.manage` permission to both creation and update of security incidents. Previously, incident updates were permission-gated but creation relied only on the surrounding school-role middleware.
+- Extended the route-wiring regression test to cover the incident creation endpoint as well.
+- This closes a specific authorization inconsistency; it does not certify all privacy/data-governance endpoints or replace authenticated tenant-isolation tests.
