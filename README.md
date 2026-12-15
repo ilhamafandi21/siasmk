@@ -109,3 +109,5 @@ Do not commit `.env`, real secrets, student data, or production exports. Do not 
 - Protected contract listing/creation, leave request listing/creation/review and payroll period/run reads.
 - Kept payroll write, approval and payment permissions separate. Principal and School TU retain staff/leave access; payroll reads are limited to Principal and School Treasurer.
 - Expanded route-wiring regression coverage from 61 to 68 route/method/permission combinations and added role-default assertions.
+
+- Follow-up CI correction: registered the three HR permissions in the central catalogue and removed duplicated Principal entries after the test suite exposed the mismatch.
