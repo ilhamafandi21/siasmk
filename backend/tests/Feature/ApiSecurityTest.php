@@ -18,9 +18,13 @@ class ApiSecurityTest extends TestCase
             ->assertUnauthorized();
     }
 
-    public function test_platform_registration_review_requires_authentication(): void
+    public function test_platform_school_management_requires_authentication(): void
     {
-        $this->getJson('/api/v1/platform/tenant-registration-requests')->assertUnauthorized();
+        $this->getJson('/api/v1/platform/tenants')->assertUnauthorized();
+        $this->postJson('/api/v1/platform/tenants', [
+            'name' => 'SMK Test',
+            'slug' => 'smk-test',
+        ])->assertUnauthorized();
     }
 
     public function test_student_learning_routes_require_authentication(): void
@@ -45,9 +49,6 @@ class ApiSecurityTest extends TestCase
             'new_password' => 'New-Strong-Password-123!',
             'new_password_confirmation' => 'New-Strong-Password-123!',
         ])->assertUnauthorized();
-        $this->postJson('/api/v1/auth/mfa/setup')->assertUnauthorized();
-        $this->postJson('/api/v1/auth/mfa/confirm', ['code' => '123456'])->assertUnauthorized();
-        $this->postJson('/api/v1/auth/mfa/disable', ['current_password' => 'x', 'code' => '123456'])->assertUnauthorized();
     }
 
     public function test_password_recovery_endpoints_are_public_but_rate_limited_routes_validate_payloads(): void
@@ -56,14 +57,14 @@ class ApiSecurityTest extends TestCase
         $this->postJson('/api/v1/auth/password/reset', [])->assertUnprocessable()->assertJsonValidationErrors(['email', 'token', 'password']);
     }
 
-    public function test_public_school_registration_validates_slug_format(): void
+    public function test_public_school_registration_is_not_available(): void
     {
         $this->postJson('/api/v1/public/school-registration-requests', [
             'school_name' => 'SMK Test',
             'slug' => 'INVALID SLUG',
             'contact_name' => 'Test Contact',
             'contact_email' => 'contact@example.test',
-        ])->assertUnprocessable()->assertJsonValidationErrors(['slug']);
+        ])->assertNotFound();
     }
 
     public function test_payment_webhook_rejects_invalid_signature_before_tenant_lookup(): void

@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { api, ApiError } from './api';
 
 type Membership = { tenant_id: number; school: string; slug: string; role: string };
-type User = { id: number; name: string; username: string; email: string; memberships: Membership[]; platform_roles?: string[]; mfa_enabled?: boolean };
+type User = { id: number; name: string; username: string; email: string; memberships: Membership[]; platform_roles?: string[] };
 type Row = Record<string, unknown>;
 type Page<T> = { data: T[]; current_page?: number; last_page?: number; total?: number };
 type Tab = 'overview' | 'accessControl' | 'academic' | 'students' | 'staff' | 'attendance' | 'assessment' | 'schedule' | 'admission' | 'portal' | 'reportCards' | 'finance' | 'hr' | 'assets' | 'office' | 'library' | 'privacy' | 'integrations' | 'dapodik' | 'learning' | 'studentLearning';
@@ -64,7 +64,6 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [mfaCode, setMfaCode] = useState('');
   const [claimToken, setClaimToken] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
   const [resource, setResource] = useState<string>('academic-years');
@@ -81,6 +80,45 @@ function App() {
   useEffect(() => {
     api<{ status: string }>('/health').then((data) => setHealth(data.status === 'ok' ? 'online' : 'offline')).catch(() => setHealth('offline'));
   }, []);
+
+  useEffect(() => {
+    if (!token || !user || (tenantSlug && activeMembership)) return;
+
+    if (user.memberships.length > 0) {
+      const membership = user.memberships[0];
+      setTenantSlug(membership.slug);
+      sessionStorage.setItem('siasmk_tenant', membership.slug);
+      return;
+    }
+
+    if (!isPlatformAdmin) return;
+
+    let active = true;
+    api<{ data: { id: number; name: string; slug: string }[] }>('/platform/tenants', { token })
+      .then(({ data }) => {
+        if (!active || data.length === 0) return;
+        const school = data[0];
+        const membership: Membership = {
+          tenant_id: school.id,
+          school: school.name,
+          slug: school.slug,
+          role: 'school_administrator',
+        };
+        setUser((current) => {
+          if (!current) return current;
+          const updated = { ...current, memberships: [membership] };
+          sessionStorage.setItem('siasmk_user', JSON.stringify(updated));
+          return updated;
+        });
+        setTenantSlug(school.slug);
+        sessionStorage.setItem('siasmk_tenant', school.slug);
+      })
+      .catch((error) => {
+        if (active) setNotice(errorMessage(error));
+      });
+
+    return () => { active = false; };
+  }, [token, user, tenantSlug, activeMembership, isPlatformAdmin]);
 
   const loadData = useCallback(async () => {
     if (!token || !tenantSlug) return;
@@ -154,7 +192,7 @@ function App() {
     setBusy(true);
     setNotice('');
     try {
-      const result = await api<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { identifier, password, device_name: 'SIASMK Web', ...(mfaCode ? { mfa_code: mfaCode } : {}) } });
+      const result = await api<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { identifier, password, device_name: 'SIASMK Web' } });
       setToken(result.access_token);
       setUser(result.user);
       sessionStorage.setItem('siasmk_token', result.access_token);
@@ -164,7 +202,7 @@ function App() {
         setTenantSlug(slug);
         sessionStorage.setItem('siasmk_tenant', slug);
       }
-      setPassword(''); setMfaCode('');
+      setPassword('');
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -180,7 +218,22 @@ function App() {
     finally { setBusy(false); }
   }
 
-  function chooseTenant(slug: string) {
+  function chooseTenant(slug: string, schoolName?: string) {
+    if (isPlatformAdmin && schoolName) {
+      const membership: Membership = {
+        tenant_id: 0,
+        school: schoolName,
+        slug,
+        role: 'school_administrator',
+      };
+      setUser((current) => {
+        if (!current) return current;
+        const others = current.memberships.filter((item) => item.slug !== slug);
+        const updated = { ...current, memberships: [...others, membership] };
+        sessionStorage.setItem('siasmk_user', JSON.stringify(updated));
+        return updated;
+      });
+    }
     setTenantSlug(slug);
     sessionStorage.setItem('siasmk_tenant', slug);
     setTab('overview');
@@ -233,26 +286,23 @@ function App() {
       <div className="brand"><span className="brand-mark">S</span><span>SIASMK</span></div>
       <p className="eyebrow">SCHOOL INFORMATION & ACADEMIC MANAGEMENT</p>
       <h1>Kelola sekolah vokasi dalam satu sistem.</h1>
-      <p className="muted">Masuk dengan akun sekolah atau akun platform yang telah terdaftar.</p>
+      <p className="muted">Masuk menggunakan username atau email dan password.</p>
       <form onSubmit={login} className="form-stack">
         <label>Username atau email<input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
-        <label>Kode MFA (jika diaktifkan)<input value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={32} placeholder="6 digit / recovery code" /></label>
         <button disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</button>
       </form>
       <PasswordRecoveryPanel onNotice={setNotice} />
       {notice && <p className="notice error">{notice}</p>}
       <p className="footnote">API: {health === 'online' ? 'Terhubung' : health === 'checking' ? 'Memeriksa…' : 'Tidak tersedia'}</p>
-      <details className="registration-details"><summary>Daftarkan sekolah baru</summary><SchoolRegistrationForm onNotice={setNotice} /></details>
     </section></main>;
   }
 
   if (!tenantSlug || !activeMembership) {
-    if (isPlatformAdmin) return <PlatformConsole token={token} memberships={user.memberships} mfaEnabled={!!user.mfa_enabled} onMfaEnabledChange={(enabled) => { const updated = { ...user, mfa_enabled: enabled }; setUser(updated); sessionStorage.setItem('siasmk_user', JSON.stringify(updated)); }} onOpenSchool={chooseTenant} onLogout={logout} />;
+    if (isPlatformAdmin) return <SchoolSetup token={token} onOpenSchool={chooseTenant} onLogout={logout} />;
     return <main className="auth-shell"><section className="auth-panel">
       <div className="brand"><span className="brand-mark">S</span><span>SIASMK</span></div>
-      <h1>Pilih sekolah</h1><p className="muted">Pilih sekolah yang sudah terhubung atau klaim undangan portal dari sekolah.</p>
-      {user.memberships.map((membership) => <button className="school-choice" key={membership.slug} onClick={() => chooseTenant(membership.slug)}><span><strong>{membership.school}</strong><small>{roleLabels[membership.role] ?? membership.role}</small></span><span>→</span></button>)}
+      <h1>Hubungkan akun sekolah</h1><p className="muted">Masukkan slug sekolah dan token undangan yang diberikan sekolah.</p>
       <form onSubmit={claimPortal} className="form-stack claim-form">
         <label>Slug sekolah<input value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)} placeholder="contoh: smkn1" required /></label>
         <label>Token undangan portal<input value={claimToken} onChange={(e) => setClaimToken(e.target.value)} required /></label>
@@ -273,12 +323,12 @@ function App() {
     </aside>
 
     <main className="workspace">
-      <header className="workspace-header"><div><p className="eyebrow">SISTEM INFORMASI AKADEMIK & MANAJEMEN SMK</p><h1>{navigation.find((item) => item.id === tab)?.label ?? 'Ringkasan'}</h1></div><div className="user-chip">{isPlatformAdmin && <button className="secondary-button" onClick={() => { setTenantSlug(''); sessionStorage.removeItem('siasmk_tenant'); }}>Platform</button>}<span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></header>
+      <header className="workspace-header"><div><p className="eyebrow">SISTEM INFORMASI AKADEMIK & MANAJEMEN SMK</p><h1>{navigation.find((item) => item.id === tab)?.label ?? 'Ringkasan'}</h1></div><div className="user-chip"><span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span><span><strong>{user.name}</strong><small>{user.email}</small></span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
 
       {tab === 'accessControl' && <SchoolAccessControlPanel token={token} tenantSlug={tenantSlug} onNotice={setNotice} />}
 
-      {tab === 'overview' && <><section className="welcome-card"><p className="eyebrow">SELAMAT DATANG</p><h2>{user.name}</h2><p>Anda sedang mengakses <strong>{activeMembership.school}</strong>. Data operasional sekolah dipisahkan pada database khusus sekolah ini.</p><div className="overview-stats"><div><small>Peran aktif</small><strong>{roles.map((role) => roleLabels[role] ?? role).join(', ')}</strong></div><div><small>Status API</small><strong>{health === 'online' ? 'Terhubung' : 'Memeriksa'}</strong></div><div><small>Isolasi data</small><strong>Database per sekolah</strong></div></div></section><AccountSecurityPanel token={token} enabled={!!user.mfa_enabled} onEnabledChange={(enabled) => { const updated = { ...user, mfa_enabled: enabled }; setUser(updated); sessionStorage.setItem('siasmk_user', JSON.stringify(updated)); }} onNotice={setNotice} /></>}
+      {tab === 'overview' && <section className="welcome-card"><p className="eyebrow">SELAMAT DATANG</p><h2>{user.name}</h2><p>Anda sedang mengakses <strong>{activeMembership.school}</strong>. Data operasional sekolah dipisahkan pada database khusus sekolah ini.</p><div className="overview-stats"><div><small>Peran aktif</small><strong>{roles.map((role) => roleLabels[role] ?? role).join(', ')}</strong></div><div><small>Status API</small><strong>{health === 'online' ? 'Terhubung' : 'Memeriksa'}</strong></div><div><small>Isolasi data</small><strong>Database per sekolah</strong></div></div></section>}
 
       {tab === 'academic' && <section className="data-panel"><div className="panel-toolbar"><select value={resource} onChange={(e) => setResource(e.target.value)}>{academicResources.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select><input placeholder="Cari data…" value={search} onChange={(e) => setSearch(e.target.value)} /><button className="secondary-button" onClick={() => void loadData()}>Muat ulang</button></div><DataTable rows={rows} busy={busy} />{roles.some((role) => ['school_administrator', 'principal', 'vice_principal_curriculum'].includes(role)) && <ResourceForm resource={resource} busy={busy} onSubmit={(body) => void submitJson(`/school/academic/${resource}`, body)} />}</section>}
 
@@ -352,93 +402,48 @@ type StudentAttempt = { id: number; expires_at: string; status: string };
 
 
 
-type PlatformRegistration = { id: number; school_name: string; slug: string; contact_name: string; contact_email: string; contact_phone: string | null; notes: string | null; status: string; created_at: string };
+type PlatformTenant = { id: number; name: string; slug: string; status: string };
 
-function PlatformConsole({ token, memberships, mfaEnabled, onMfaEnabledChange, onOpenSchool, onLogout }: {
-  token: string | null; memberships: Membership[]; mfaEnabled: boolean; onMfaEnabledChange: (enabled: boolean) => void;
-  onOpenSchool: (slug: string) => void; onLogout: () => void;
+function SchoolSetup({ token, onOpenSchool, onLogout }: {
+  token: string | null;
+  onOpenSchool: (slug: string, name?: string) => void; onLogout: () => void;
 }) {
-  const [rows, setRows] = useState<PlatformRegistration[]>([]);
-  const [filter, setFilter] = useState('pending');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [schoolName, setSchoolName] = useState('');
+  const [schoolSlug, setSchoolSlug] = useState('');
 
-  const reload = useCallback(async () => {
+  async function createSchool(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!token) return;
     setBusy(true);
     try {
-      const result = await api<{ data: PlatformRegistration[] }>('/platform/tenant-registration-requests?status=' + filter, { token });
-      setRows(result.data);
-    } catch (error) { setNotice(errorMessage(error)); }
-    finally { setBusy(false); }
-  }, [token, filter]);
-
-  useEffect(() => { void reload(); }, [reload]);
-
-  async function review(id: number, decision: 'approve' | 'reject') {
-    if (!token) return;
-    const reason = decision === 'reject' ? window.prompt('Alasan penolakan:') : undefined;
-    if (decision === 'reject' && !reason?.trim()) return;
-    setBusy(true);
-    try {
-      await api('/platform/tenant-registration-requests/' + id + '/review', { method: 'POST', token, body: { decision, rejection_reason: reason } });
-      setNotice('Permohonan berhasil diperbarui.');
-      await reload();
-    } catch (error) { setNotice(errorMessage(error)); }
-    finally { setBusy(false); }
+      const result = await api<{ tenant: PlatformTenant }>('/platform/tenants', {
+        method: 'POST',
+        token,
+        body: { name: schoolName, slug: schoolSlug.toLowerCase().trim() },
+      });
+      onOpenSchool(result.tenant.slug, result.tenant.name);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <main className="auth-shell"><section className="auth-panel platform-panel">
-    <div className="brand"><span className="brand-mark">S</span><span>SIASMK · PLATFORM</span></div>
-    <h1>Administrasi platform</h1>
-    <p className="muted">Tinjau permohonan sekolah. Persetujuan tidak langsung membuat database; provisioning tetap dijalankan dari operator CLI.</p>
-    {memberships.map((membership) => <button className="school-choice" key={membership.slug} onClick={() => onOpenSchool(membership.slug)}><span><strong>{membership.school}</strong><small>{roleLabels[membership.role] ?? membership.role}</small></span><span>Buka sekolah →</span></button>)}
-    <div className="panel-toolbar"><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="pending">Menunggu</option><option value="approved">Disetujui</option><option value="rejected">Ditolak</option><option value="provisioned">Sudah diprovisioning</option></select><button className="secondary-button" onClick={() => void reload()}>Muat ulang</button></div>
+    <div className="brand"><span className="brand-mark">S</span><span>SIASMK</span></div>
+    <h1>Siapkan sekolah Anda</h1>
+    <p className="muted">Isi informasi sekolah satu kali. Setelah itu Anda langsung masuk ke sistem.</p>
+    <form className="form-stack" onSubmit={createSchool}>
+      <label>Nama sekolah<input value={schoolName} onChange={(event) => setSchoolName(event.target.value)} required maxLength={180} /></label>
+      <label>Kode sekolah<input value={schoolSlug} onChange={(event) => setSchoolSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''))} placeholder="contoh: smkn1-jakarta" pattern="[a-z0-9]+(-[a-z0-9]+)*" required maxLength={80} /></label>
+      <button disabled={busy || !schoolName.trim() || !schoolSlug.trim()}>{busy ? 'Menyiapkan…' : 'Mulai gunakan SIASMK'}</button>
+    </form>
     {notice && <p className="notice">{notice}</p>}
-    <div className="table-wrap"><table><thead><tr><th>Sekolah</th><th>Kontak</th><th>Status</th><th>Permohonan</th><th>Aksi</th></tr></thead><tbody>
-      {rows.map((row) => <tr key={row.id}><td><strong>{row.school_name}</strong><small>{row.slug}</small></td><td>{row.contact_name}<small>{row.contact_email}</small><small>{row.contact_phone ?? ''}</small></td><td>{row.status}</td><td>{new Date(row.created_at).toLocaleString('id-ID')}<small>{row.notes ?? ''}</small></td><td>{row.status === 'pending' ? <><button className="small-button" disabled={busy} onClick={() => void review(row.id, 'approve')}>Setujui</button><button className="small-button" disabled={busy} onClick={() => void review(row.id, 'reject')}>Tolak</button></> : row.status === 'approved' ? <code>docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-provision "{row.school_name}" {row.slug} --registration-request={row.id}</code> : row.status}</td></tr>)}
-      {!rows.length && <tr><td colSpan={5}>{busy ? 'Memuat…' : 'Tidak ada permohonan pada status ini.'}</td></tr>}
-    </tbody></table></div>
-    {token && <AccountSecurityPanel token={token} enabled={mfaEnabled} onEnabledChange={onMfaEnabledChange} onNotice={setNotice} />}
     <button className="secondary-button" onClick={onLogout}>Keluar</button>
   </section></main>;
 }
-
-function SchoolRegistrationForm({ onNotice }: { onNotice: (message: string) => void }) {
-  const [schoolName, setSchoolName] = useState('');
-  const [slug, setSlug] = useState('');
-  const [contactName, setContactName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [notes, setNotes] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); onNotice('');
-    try {
-      const result = await api<{ message: string; request_id: number }>('/public/school-registration-requests', {
-        method: 'POST',
-        body: { school_name: schoolName, slug: slug.toLowerCase().trim(), contact_name: contactName, contact_email: contactEmail, contact_phone: contactPhone || undefined, notes: notes || undefined },
-      });
-      onNotice(result.message + ' Nomor permohonan: ' + result.request_id + '.');
-      setSchoolName(''); setSlug(''); setContactName(''); setContactEmail(''); setContactPhone(''); setNotes('');
-    } catch (error) { onNotice(errorMessage(error)); }
-    finally { setBusy(false); }
-  }
-
-  return <form className="form-stack registration-form" onSubmit={submit}>
-    <p className="muted">Permohonan akan ditinjau administrator platform. Pengajuan belum otomatis membuat akun atau database sekolah.</p>
-    <label>Nama sekolah<input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} required maxLength={180} /></label>
-    <label>Slug sekolah<input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="smk-negeri-1" pattern="[a-z0-9]+(-[a-z0-9]+)*" required maxLength={80} /></label>
-    <label>Nama penanggung jawab<input value={contactName} onChange={(e) => setContactName(e.target.value)} required maxLength={180} /></label>
-    <label>Email kontak<input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} required maxLength={255} /></label>
-    <label>Nomor telepon (opsional)<input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} maxLength={40} /></label>
-    <label>Catatan (opsional)<textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={3000} /></label>
-    <button disabled={busy}>{busy ? 'Mengirim…' : 'Kirim permohonan'}</button>
-  </form>;
-}
-
-
 
 function PasswordRecoveryPanel({ onNotice }: { onNotice: (message: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -492,68 +497,6 @@ function PasswordRecoveryPanel({ onNotice }: { onNotice: (message: string) => vo
   </div>;
 }
 
-function AccountSecurityPanel({ token, enabled, onEnabledChange, onNotice }: {
-  token: string; enabled: boolean; onEnabledChange: (enabled: boolean) => void; onNotice: (message: string) => void;
-}) {
-  const [secret, setSecret] = useState('');
-  const [otpUri, setOtpUri] = useState('');
-  const [confirmCode, setConfirmCode] = useState('');
-  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
-  const [disableCode, setDisableCode] = useState('');
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function startSetup() {
-    setBusy(true);
-    try {
-      const result = await api<{ secret: string; otpauth_uri: string }>('/auth/mfa/setup', { method: 'POST', token, body: {} });
-      setSecret(result.secret); setOtpUri(result.otpauth_uri);
-      onNotice('Secret MFA dibuat. Tambahkan ke aplikasi authenticator lalu konfirmasi kode enam digit.');
-    } catch (error) { onNotice(errorMessage(error)); }
-    finally { setBusy(false); }
-  }
-
-  async function confirmSetup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true);
-    try {
-      const result = await api<{ recovery_codes: string[] }>('/auth/mfa/confirm', { method: 'POST', token, body: { code: confirmCode } });
-      setRecoveryCodes(result.recovery_codes); onEnabledChange(true); setSecret(''); setOtpUri(''); setConfirmCode('');
-      onNotice('MFA aktif. Simpan recovery codes; kode hanya ditampilkan sekali.');
-    } catch (error) { onNotice(errorMessage(error)); }
-    finally { setBusy(false); }
-  }
-
-  async function disable(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true);
-    try {
-      await api('/auth/mfa/disable', { method: 'POST', token, body: { current_password: currentPassword, code: disableCode } });
-      onEnabledChange(false); setCurrentPassword(''); setDisableCode(''); setRecoveryCodes([]);
-      onNotice('MFA berhasil dinonaktifkan.');
-    } catch (error) { onNotice(errorMessage(error)); }
-    finally { setBusy(false); }
-  }
-
-  return <section className="data-panel">
-    <div className="panel-toolbar"><div><p className="eyebrow">KEAMANAN AKUN</p><h2>Autentikasi dua faktor (MFA)</h2></div><strong>{enabled ? 'Aktif' : 'Belum aktif'}</strong></div>
-    <p className="muted">MFA meminta kode authenticator saat login. Gunakan aplikasi TOTP seperti Google Authenticator, Microsoft Authenticator, atau 1Password.</p>
-    {enabled ? <form className="inline-form" onSubmit={disable}>
-      <h3>Nonaktifkan MFA</h3>
-      <label>Password saat ini<input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></label>
-      <label>Kode authenticator / recovery<input value={disableCode} onChange={(e) => setDisableCode(e.target.value)} required maxLength={32} /></label>
-      <button className="secondary-button" disabled={busy}>Nonaktifkan MFA</button>
-    </form> : <>
-      {!secret ? <button disabled={busy} onClick={() => void startSetup()}>Mulai konfigurasi MFA</button> : <form className="inline-form" onSubmit={confirmSetup}>
-        <h3>Tambahkan akun ke aplikasi authenticator</h3>
-        <p>Masukkan secret berikut secara manual pada aplikasi authenticator:</p>
-        <code className="secret-code">{secret}</code>
-        <details><summary>Tampilkan otpauth URI</summary><code className="secret-code">{otpUri}</code></details>
-        <label>Kode enam digit<input value={confirmCode} onChange={(e) => setConfirmCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></label>
-        <button disabled={busy || confirmCode.length !== 6}>Verifikasi dan aktifkan MFA</button>
-      </form>}
-    </>}
-    {recoveryCodes.length > 0 && <div className="notice"><strong>Recovery codes — simpan sekarang</strong><p>Setiap kode hanya dapat digunakan satu kali.</p><ul>{recoveryCodes.map((code) => <li key={code}><code>{code}</code></li>)}</ul><button className="secondary-button" onClick={() => setRecoveryCodes([])}>Saya sudah menyimpannya</button></div>}
-  </section>;
-}
 
 function StudentLearningPanel({ token, tenantSlug, resource, rows, busy, onRefresh, onNotice, onResourceChange }: {
   token: string | null; tenantSlug: string; resource: string; rows: Row[]; busy: boolean;

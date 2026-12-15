@@ -14,6 +14,15 @@ final class EnsureSchoolRole
         $user = $request->user();
         $tenantId = app(TenantContext::class)->id();
 
+        $isPlatformAdministrator = $user?->platformRoles()
+            ->where('status', 'active')
+            ->whereIn('role_key', ['platform_super_admin', 'platform_admin'])
+            ->exists();
+
+        if ($isPlatformAdministrator) {
+            return $next($request);
+        }
+
         $allowed = $user?->tenantMemberships()
             ->where('tenant_id', $tenantId)
             ->where('status', 'active')

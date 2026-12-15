@@ -6,14 +6,14 @@ School Information & Academic Management System for Indonesian vocational school
 
 - Frontend: React + TypeScript
 - Backend: Laravel REST API
-- Data: PostgreSQL platform database plus a separate PostgreSQL database for each school tenant
+- Data: PostgreSQL platform database plus one isolated PostgreSQL database for the configured school
 - Runtime: Docker Compose, Nginx, Redis, queue worker and scheduler
 - Design: modular monolith with server-side RBAC and tenant resolution
 
 ## Current implementation
 
 The repository contains working development foundations and initial vertical slices for:
-- Authentication with TOTP MFA, one-time recovery codes, email password recovery, session revocation, platform roles, tenant membership, isolated school database provisioning and migrations; public school registration requests, platform review console and first school administrator bootstrap.
+- Password-only authentication with email password recovery and session revocation. An administrator configures the single school once from the UI; all school modules remain available in that installation.
 - School profile, academic master data, curriculum approval, staff/class/subject assignments and timetable conflict checks.
 - Student/staff profiles, PPDB, promotion/transfer/graduation workflows, attendance QR, assessment locking and report cards.
 - Verified student and guardian portals with access scoped to linked records; initial assignment submission and online exam attempts with objective auto-marking and manual essay grading.
@@ -24,7 +24,7 @@ The repository contains working development foundations and initial vertical sli
 - WhatsApp Business Cloud API configuration per school, consent checks, approved template queueing and delivery callbacks.
 - Data subject requests, consent records, security incident records and a configurable CSV-based Dapodik mapping/import/export adapter.
 
-This is **not yet production-complete**. Dedicated learning/vocational feature tests, offline exam workflows, PjBL evidence, provider-specific payment checkout adapters, official Dapodik format certification, MFA policy enforcement and verified production SMTP delivery, accounting closing/reconciliation, statutory payroll integrations, S3 storage, malware scanning, backup/restore drills, monitoring, accessibility certification and complete operational UI are still pending. See [delivery roadmap](docs/ROADMAP.md).
+This is **not yet production-complete**. Dedicated learning/vocational feature tests, offline exam workflows, PjBL evidence, provider-specific payment checkout adapters, official Dapodik format certification and verified production SMTP delivery, accounting closing/reconciliation, statutory payroll integrations, S3 storage, malware scanning, backup/restore drills, monitoring, accessibility certification and complete operational UI are still pending. See [delivery roadmap](docs/ROADMAP.md).
 
 ## Quick start
 

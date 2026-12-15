@@ -53,61 +53,32 @@ On a fresh PostgreSQL volume, the init script creates the platform database and 
 docker compose exec api php artisan migrate --force
 ```
 
-No default administrator account is seeded. Do not deploy with shared or predictable credentials. An audited platform bootstrap flow and tenant provisioning workflow are required before onboarding real schools.
-
-
-## Provision a school tenant
-
-Tenant provisioning runs in a one-shot container that receives the PostgreSQL bootstrap credentials. Those credentials are not injected into the long-running API, worker, or scheduler containers.
+No default administrator account is seeded. Create the first administrator once with a unique username, email, and strong password:
 
 ```powershell
-docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-provision "SMK Negeri 1" smkn1
+docker compose --profile tools run --rm provisioner php artisan siasmk:platform-admin --name="School Administrator" --username=admin --email=admin@example.sch.id
 ```
 
-The command creates a restricted PostgreSQL role and a separate database, stores the database password encrypted in the platform registry, runs the initial school schema migrations, and only then activates the tenant. The generated tenant password is never printed.
+The command prompts for a hidden password. Sign in at http://localhost:8080, enter the school's name and code once, and SIASMK creates the only school database before opening the workspace. Do not use shared or predictable credentials.
 
-For a school that has submitted a registration request and received platform approval, pass the request ID so the provisioning command records the completed onboarding step:
+The API container requires the PostgreSQL bootstrap credentials to provision this database from the setup form. Keep those credentials limited to the API service; do not add them to the worker or scheduler.
 
-```powershell
-docker compose --profile tools run --rm provisioner php artisan siasmk:tenant-provision "SMK Negeri 1" smkn1 --registration-request=12
-```
-
-For manually created schools, omit the option. After provisioning the tenant, create or attach the first school administrator from a trusted operator shell. This is a CLI-only bootstrap action; the long-running API does not receive PostgreSQL bootstrap credentials:
-
-```powershell
-docker compose --profile tools run --rm provisioner php artisan siasmk:school-admin smkn1 --name="School Administrator" --username=admin-smkn1 --email=admin@example.sch.id
-```
-
-The command prompts for a password if the account does not already exist. If the email and username identify an existing active user, it attaches the school administrator membership without changing that user's password. Replace the sample tenant slug and email with real values.
-
-For future tenant schema releases, migrate all active tenants:
-
-```powershell
-docker compose exec api php artisan siasmk:tenant-migrate
-```
-
-Or migrate one tenant by its registry ID:
+For future school schema releases, migrate the configured school:
 
 ```powershell
 docker compose exec api php artisan siasmk:tenant-migrate --tenant=1
 ```
 
-After deploying a release that adds or changes tenant migrations, run the tenant migration command before using the new feature. For the role-permission override release, this creates the per-school `role_permission_overrides` table:
-
-```powershell
-docker compose exec api php artisan siasmk:tenant-migrate
-```
-
-The command iterates active tenants and reports failures; verify its exit code and logs before reopening application traffic.
+Use the configured school's registry ID if it is not `1`. Review the command output before reopening application traffic.
 
 ## Authentication API
 
-- `POST /api/v1/auth/login` with `identifier` (username or email), `password`, optional `device_name`, and `mfa_code` when MFA is enabled.
+- `POST /api/v1/auth/login` with `identifier` (username or email), `password`, and optional `device_name`.
 - `POST /api/v1/auth/password/forgot` with `email`; `POST /api/v1/auth/password/reset` with `email`, emailed `token`, `password`, and `password_confirmation`. The token expires after 60 minutes and successful reset revokes all sessions.
 - Configure `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, and `MAIL_FROM_ADDRESS` in the root `.env` for real email delivery. Local development can use `MAIL_MAILER=log` to inspect messages in API logs; do not use the log mailer in production.
 - `GET /api/v1/auth/me` with a Bearer token.
 - `POST /api/v1/auth/logout` with a Bearer token.
-- `GET /api/v1/auth/school/context` with a Bearer token and `X-Tenant-Slug`; the slug is only a selector and an active membership is always verified in the platform database.
+- `GET /api/v1/auth/school/context` with a Bearer token and `X-Tenant-Slug`; the platform administrator can access the configured school, while other accounts require an active membership.
 
 ## Quality checks
 
@@ -135,7 +106,7 @@ The PostgreSQL init script runs only when the data volume is empty. If you chang
 - The tenant resolver is middleware for tenant-scoped routes; routes must explicitly apply authentication and tenant resolution.
 - Tenant provisioning uses a separate one-shot CLI container with PostgreSQL bootstrap credentials. Do not inject those credentials into the API, queue worker or scheduler containers.
 - Schools can submit a public registration request. Platform administrators approve/reject requests; actual database provisioning and initial administrator creation remain trusted CLI operations. Contact details are not treated as verified until an operator completes the school's onboarding checks.
-- Production still needs managed secret storage, TLS, backup/PITR, restore drills, MFA enforcement policy, verified SMTP delivery, security monitoring, and a reviewed tenant provisioning workflow.
+- Production still needs managed secret storage, TLS, backup/PITR, restore drills, verified SMTP delivery, security monitoring, and a reviewed tenant provisioning workflow.
 
 ## Current state
 

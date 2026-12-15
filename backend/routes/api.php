@@ -31,7 +31,7 @@ use App\Http\Controllers\Api\School\LearningController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\TenantContextController;
-use App\Http\Controllers\Api\TenantRegistrationController;
+use App\Http\Controllers\Api\PlatformSchoolController;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureSchoolRole;
 use App\Http\Middleware\EnsureSchoolPermission;
@@ -50,15 +50,12 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:60,1');
     Route::post('/webhooks/whatsapp/{tenantSlug}', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:120,1');
 
-    Route::post('/public/school-registration-requests', [TenantRegistrationController::class, 'store'])
-        ->middleware('throttle:3,60');
-
     Route::middleware(['auth:sanctum', EnsurePlatformRole::class.':platform_super_admin,platform_admin'])
         ->prefix('platform')
         ->group(function (): void {
             Route::get('/status', fn () => response()->json(['status' => 'ok', 'scope' => 'platform-admin']));
-            Route::get('/tenant-registration-requests', [TenantRegistrationController::class, 'index']);
-            Route::post('/tenant-registration-requests/{requestId}/review', [TenantRegistrationController::class, 'review'])->whereNumber('requestId');
+            Route::get('/tenants', [PlatformSchoolController::class, 'tenants']);
+            Route::post('/tenants', [PlatformSchoolController::class, 'provision']);
         });
 
     Route::prefix('auth')->group(function (): void {
@@ -71,9 +68,6 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/sessions', [AuthController::class, 'sessions']);
             Route::delete('/sessions/{tokenId}', [AuthController::class, 'revokeSession'])->whereNumber('tokenId');
             Route::post('/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
-            Route::post('/mfa/setup', [AuthController::class, 'mfaSetup'])->middleware('throttle:3,1');
-            Route::post('/mfa/confirm', [AuthController::class, 'mfaConfirm'])->middleware('throttle:5,1');
-            Route::post('/mfa/disable', [AuthController::class, 'mfaDisable'])->middleware('throttle:5,1');
             Route::get('/school/context', [TenantContextController::class, 'show'])->middleware(ResolveTenant::class);
         });
     });

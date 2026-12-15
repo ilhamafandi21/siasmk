@@ -1,19 +1,17 @@
 # SIASMK API Overview
 
-Base path: `/api/v1`. Protected routes require `Authorization: Bearer <token>`. School routes also require `X-Tenant-Slug: <school-slug>`. The slug selects a tenant only; the API verifies active membership in the platform database before opening the school's isolated database.
+Base path: `/api/v1`. Protected routes require `Authorization: Bearer <token>`. School routes use the configured school's slug in `X-Tenant-Slug`; the API resolves the isolated school database and verifies the user's access.
 
-## School registration and platform administration
+## Single-school setup and administration
 
-- Public registration request: `POST /public/school-registration-requests` (rate limited; creates a pending request only).
-- Platform administrators: `GET /platform/tenant-registration-requests?status=pending`, `POST /platform/tenant-registration-requests/{id}/review` with `decision=approve|reject` and a rejection reason when rejecting.
-- Approved requests are provisioned from a trusted operator shell using `siasmk:tenant-provision {school_name} {slug} --registration-request={id}`. The command validates the approved request and marks it provisioned only after the tenant database and schema are active.
-- Initial school administrator: `siasmk:school-admin {slug} --name=... --username=... --email=...` (trusted CLI only; prompts for a hidden password for a new user).
+- The first platform administrator signs in and enters the school name and code once. The UI provisions the only school database and opens the school workspace automatically.
+- `GET /platform/tenants` returns the configured school. `POST /platform/tenants` creates it once; requests to create another school are rejected.
+- Platform administrators have full access to the configured school's modules. Other users must have an active school membership.
 
 ## Authentication and platform
 
 - `POST /auth/login` — `identifier` (username/email), `password`, optional `device_name`.
 - `GET /auth/me`, `POST /auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/{tokenId}` (only the authenticated user's tokens), `POST /auth/password` (requires current password, confirmed strong new password; revokes other sessions).
-- MFA: `POST /auth/mfa/setup` returns a temporary TOTP secret and otpauth URI (10-minute setup window); `POST /auth/mfa/confirm` verifies the authenticator code and returns one-time recovery codes; `POST /auth/mfa/disable` requires the current password and a valid TOTP or unused recovery code. Login requires `mfa_code` when MFA is enabled. Recovery codes are stored as hashes and consumed once.
 - Password recovery: `POST /auth/password/forgot` accepts `email` and sends a 64-character one-time token by email; response is deliberately generic to avoid account enumeration. `POST /auth/password/reset` accepts `email`, `token`, `password`, and `password_confirmation`. Tokens expire after 60 minutes, are single-use, and successful reset revokes all existing API sessions. Configure SMTP before using this flow.
 - `GET /platform/status` — platform administrator only.
 - `POST /school/portal/claim` — authenticated user claims a single-use school invitation using `X-Tenant-Slug`.
@@ -107,4 +105,4 @@ The adapter uses administrator-configured field mappings and respects field owne
 
 ## Authorization and production caveats
 
-Roles are enforced server-side. Student and guardian data requires verified account-to-person mappings. Teacher operations require active class/subject assignments. Sensitive mutations write platform audit events. The current implementation is a development foundation; production readiness still requires full automated authorization coverage, MFA, S3/malware scanning, backup/restore tests, accessibility review, security testing, monitoring and formal acceptance.
+Roles are enforced server-side. Student and guardian data requires verified account-to-person mappings. Teacher operations require active class/subject assignments. Sensitive mutations write platform audit events. The current implementation is a development foundation; production readiness still requires full automated authorization coverage, S3/malware scanning, backup/restore tests, accessibility review, security testing, monitoring and formal acceptance.

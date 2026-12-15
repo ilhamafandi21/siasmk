@@ -15,11 +15,11 @@ class User extends Authenticatable
 
     protected $fillable = ['name', 'username', 'email', 'password', 'status'];
 
-    protected $hidden = ['password', 'remember_token', 'mfa_secret', 'mfa_pending_secret', 'mfa_recovery_codes'];
+    protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'mfa_enabled_at' => 'datetime', 'mfa_pending_expires_at' => 'datetime', 'mfa_recovery_codes' => 'array'];
+        return ['email_verified_at' => 'datetime', 'password' => 'hashed'];
     }
 
     public function tenantMemberships(): HasMany
