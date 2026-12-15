@@ -24,7 +24,15 @@ final class SchoolPermission
             return false;
         }
 
-        $overrides = DB::connection('tenant')
+        $connection = DB::connection('tenant');
+
+        // During clean-install migrations the tenant override table may not exist yet.
+        // No override table means the configured role defaults remain authoritative.
+        if (! $connection->getSchemaBuilder()->hasTable('role_permission_overrides')) {
+            return self::allows($roles, $permission);
+        }
+
+        $overrides = $connection
             ->table('role_permission_overrides')
             ->whereIn('role_key', array_unique($roles))
             ->where('permission_key', $permission)
