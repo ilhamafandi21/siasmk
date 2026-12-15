@@ -66,4 +66,47 @@ class SchoolPermissionTest extends TestCase
         ));
     }
 
+
+    public function test_tenant_overrides_resolve_only_the_current_role_permission_pair(): void
+    {
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            ['teacher'],
+            'finance.reports.view',
+            []
+        ));
+
+        $this->assertTrue(SchoolPermission::allowsWithOverrides(
+            ['teacher'],
+            'finance.reports.view',
+            ['teacher' => true]
+        ));
+
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            ['teacher'],
+            'finance.reports.view',
+            ['school_treasurer' => true]
+        ));
+    }
+
+    public function test_explicit_false_override_is_not_treated_as_missing_override(): void
+    {
+        $permission = 'finance.payments.record';
+
+        $this->assertTrue(SchoolPermission::allows(['school_administrator'], $permission));
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            ['school_administrator'],
+            $permission,
+            ['school_administrator' => false]
+        ));
+    }
+
+    public function test_empty_role_list_does_not_grant_any_override(): void
+    {
+        $this->assertFalse(SchoolPermission::allowsWithOverrides(
+            [],
+            'finance.reports.view',
+            ['school_administrator' => true]
+        ));
+    }
+
 }
