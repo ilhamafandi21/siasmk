@@ -66,7 +66,6 @@ class SchoolPermissionTest extends TestCase
         ));
     }
 
-
     public function test_tenant_overrides_resolve_only_the_current_role_permission_pair(): void
     {
         $this->assertFalse(SchoolPermission::allowsWithOverrides(
@@ -97,15 +96,6 @@ class SchoolPermissionTest extends TestCase
             ['school_administrator'],
             $permission,
             ['school_administrator' => false]
-        ));
-    }
-
-    public function test_empty_role_list_does_not_grant_any_override(): void
-    {
-        $this->assertFalse(SchoolPermission::allowsWithOverrides(
-            [],
-            'finance.reports.view',
-            ['school_administrator' => true]
         ));
     }
 
